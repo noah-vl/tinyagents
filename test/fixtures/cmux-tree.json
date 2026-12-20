@@ -1,0 +1,249 @@
+{
+ "windows": [
+  {
+   "active": true,
+   "current": true,
+   "index": 0,
+   "key": false,
+   "ref": "window:1",
+   "selected_workspace_id": "2A9BF973-0FA9-4517-A401-6CF7D4AC0BCA",
+   "selected_workspace_ref": "workspace:5",
+   "visible": true,
+   "workspace_count": 5,
+   "workspaces": [
+    {
+     "active": false,
+     "description": null,
+     "id": "B0ABCF37-C1E7-4F74-A6B1-61A98943F8D1",
+     "index": 0,
+     "panes": [
+      {
+       "active": false,
+       "focused": true,
+       "index": 0,
+       "ref": "pane:1",
+       "selected_surface_ref": "surface:1",
+       "surface_count": 1,
+       "surface_refs": [
+        "surface:1"
+       ],
+       "surfaces": [
+        {
+         "active": false,
+         "focused": true,
+         "here": false,
+         "index": 0,
+         "index_in_pane": 0,
+         "pane_ref": "pane:1",
+         "ref": "surface:1",
+         "selected": true,
+         "selected_in_pane": true,
+         "title": "tab surface:1",
+         "tty": "ttys004",
+         "type": "terminal",
+         "url": null
+        }
+       ]
+      }
+     ],
+     "pinned": false,
+     "ref": "workspace:1",
+     "selected": false,
+     "title": "workspace 0"
+    },
+    {
+     "active": false,
+     "description": null,
+     "id": "08506FE1-BC0F-46A8-B862-7A297EB77367",
+     "index": 1,
+     "panes": [
+      {
+       "active": false,
+       "focused": true,
+       "index": 0,
+       "ref": "pane:2",
+       "selected_surface_ref": "surface:2",
+       "surface_count": 1,
+       "surface_refs": [
+        "surface:2"
+       ],
+       "surfaces": [
+        {
+         "active": false,
+         "focused": true,
+         "here": false,
+         "index": 0,
+         "index_in_pane": 0,
+         "pane_ref": "pane:2",
+         "ref": "surface:2",
+         "selected": true,
+         "selected_in_pane": true,
+         "title": "tab surface:2",
+         "tty": "ttys003",
+         "type": "terminal",
+         "url": null
+        }
+       ]
+      }
+     ],
+     "pinned": false,
+     "ref": "workspace:2",
+     "selected": false,
+     "title": "workspace 1"
+    },
+    {
+     "active": true,
+     "description": null,
+     "id": "2A9BF973-0FA9-4517-A401-6CF7D4AC0BCA",
+     "index": 2,
+     "panes": [
+      {
+       "active": true,
+       "focused": true,
+       "index": 0,
+       "ref": "pane:5",
+       "selected_surface_ref": "surface:6",
+       "surface_count": 2,
+       "surface_refs": [
+        "surface:6",
+        "surface:19"
+       ],
+       "surfaces": [
+        {
+         "active": true,
+         "focused": true,
+         "here": true,
+         "index": 0,
+         "index_in_pane": 0,
+         "pane_ref": "pane:5",
+         "ref": "surface:6",
+         "selected": true,
+         "selected_in_pane": true,
+         "title": "tab surface:6",
+         "tty": "ttys005",
+         "type": "terminal",
+         "url": null
+        },
+        {
+         "active": false,
+         "focused": false,
+         "here": false,
+         "index": 1,
+         "index_in_pane": 1,
+         "pane_ref": "pane:5",
+         "ref": "surface:19",
+         "selected": false,
+         "selected_in_pane": false,
+         "title": "tab surface:19",
+         "tty": "ttys006",
+         "type": "terminal",
+         "url": null
+        }
+       ]
+      }
+     ],
+     "pinned": false,
+     "ref": "workspace:5",
+     "selected": true,
+     "title": "workspace 2"
+    },
+    {
+     "active": false,
+     "description": null,
+     "id": "26B130D4-4C4F-477A-890A-613AC0C6BF7C",
+     "index": 3,
+     "panes": [
+      {
+       "active": false,
+       "focused": true,
+       "index": 0,
+       "ref": "pane:3",
+       "selected_surface_ref": "surface:4",
+       "surface_count": 2,
+       "surface_refs": [
+        "surface:3",
+        "surface:4"
+       ],
+       "surfaces": [
+        {
+         "active": false,
+         "focused": false,
+         "here": false,
+         "index": 0,
+         "index_in_pane": 0,
+         "pane_ref": "pane:3",
+         "ref": "surface:3",
+         "selected": false,
+         "selected_in_pane": false,
+         "title": "tab surface:3",
+         "tty": "ttys001",
+         "type": "terminal",
+         "url": null
+        },
+        {
+         "active": false,
+         "focused": true,
+         "here": false,
+         "index": 1,
+         "index_in_pane": 1,
+         "pane_ref": "pane:3",
+         "ref": "surface:4",
+         "selected": true,
+         "selected_in_pane": true,
+         "title": "tab surface:4",
+         "tty": "ttys002",
+         "type": "terminal",
+         "url": null
+        }
+       ]
+      }
+     ],
+     "pinned": false,
+     "ref": "workspace:3",
+     "selected": false,
+     "title": "workspace 3"
+    },
+    {
+     "active": false,
+     "description": null,
+     "id": "6F7D8131-FB94-4138-B8A1-206A4038EF85",
+     "index": 4,
+     "panes": [
+      {
+       "active": false,
+       "focused": true,
+       "index": 0,
+       "ref": "pane:4",
+       "selected_surface_ref": "surface:5",
+       "surface_count": 1,
+       "surface_refs": [
+        "surface:5"
+       ],
+       "surfaces": [
+        {
+         "active": false,
+         "focused": true,
+         "here": false,
+         "index": 0,
+         "index_in_pane": 0,
+         "pane_ref": "pane:4",
+         "ref": "surface:5",
+         "selected": true,
+         "selected_in_pane": true,
+         "title": "tab surface:5",
+         "tty": "ttys000",
+         "type": "terminal",
+         "url": null
+        }
+       ]
+      }
+     ],
+     "pinned": false,
+     "ref": "workspace:4",
+     "selected": false,
+     "title": "workspace 4"
+    }
+   ]
+  }
+ ]
+}

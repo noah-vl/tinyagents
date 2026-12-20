@@ -1,0 +1,7 @@
+{"type":"assistant","timestamp":"2026-12-18T10:00:00Z","gitBranch":"main","cwd":"/x","message":{"id":"msg_1","model":"claude-opus-5-5","usage":{"input_tokens":10,"cache_read_input_tokens":0,"cache_creation_input_tokens":0,"output_tokens":100},"content":[]}}
+{"type":"assistant","timestamp":"2026-12-18T10:00:00Z","gitBranch":"main","cwd":"/x","message":{"id":"msg_1","model":"claude-opus-5-5","usage":{"input_tokens":10,"cache_read_input_tokens":0,"cache_creation_input_tokens":0,"output_tokens":100},"content":[]}}
+{"type":"system","subtype":"compact_boundary","timestamp":"2026-12-18T10:01:00Z","compactMetadata":{"preTokens":340000}}
+{"type":"system","subtype":"turn_duration","durationMs":1000,"timestamp":"2026-12-18T10:02:00Z"}
+{"type":"system","subtype":"turn_duration","durationMs":3000,"timestamp":"2026-12-18T10:03:00Z"}
+{"type":"system","subtype":"away_summary","content":"Built the crawler. Next, add tests. (turn off recaps in /config)","timestamp":"2026-12-18T10:04:00Z"}
+{"type":"assistant","timestamp":"2026-12-18T10:05:00Z","gitBranch":"main","cwd":"/x","message":{"id":"msg_2","model":"claude-opus-5-5","usage":{"input_tokens":5000,"cache_read_input_tokens":190000,"cache_creation_input_tokens":5000,"output_tokens":50},"content":[{"type":"tool_use","id":"tu_1","name":"Edit","input":{"file_path":"/x/crawler.ts"}}]}}

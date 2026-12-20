@@ -1,0 +1,15 @@
+{
+  "name": "tinyagents",
+  "owner": {
+    "name": "tinyagents contributors"
+  },
+  "description": "Local marketplace for the tinyagents hooks plugin.",
+  "plugins": [
+    {
+      "name": "tinyagents",
+      "source": "./plugin",
+      "description": "Logs short Claude Code events for the tinyagents window.",
+      "version": "0.1.0"
+    }
+  ]
+}

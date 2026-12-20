@@ -1,0 +1,86 @@
+// Made-up chats for --demo (one in every state) and --trades (all twelve trades).
+import { newTotals } from './transcript.mjs';
+import { TRADES } from './trades.mjs';
+import { COMPACT_AT } from './view.mjs';
+
+const MIN = 60_000;
+const ACTIONS = ['running pnpm test', 'editing crawler.ts', 'reading package.json', 'searching the web', 'briefing a helper: review the diff', 'using Chrome', 'writing render.mjs', 'searching files'];
+const SPEC = [
+  // name, state, minutes in state, written, memory, helpers [desc, minutes], done, trade, question
+  ['Build the price comparison crawler', 'working', 4, 1_620_000, 0.62, [['Fetch product feeds', 2], ['Review diff', 0.7]], 5, 5],
+  ['Try animation styles for the intro video', 'working', 12, 302_000, 0.45, [['Storyboard frames', 6]], 7, 1],
+  ['Fix the flaky checkout test', 'needs', 3, 68_000, 0.2, [], 0, 7, 'ok to delete the old test snapshots?'],
+  ['Portfolio site redesign', 'done', 1, 853_000, 0.8, [], 2, 3],
+  ['Draft the launch blog post', 'quiet', 6, 329_000, 0.92, [['Find examples', 5]], 1, 9],
+  ['Speed up image loading', 'idle', 6, 412_000, 0.35, [], 4, 2],
+  ['Weekly newsletter batch', 'stopped', 2, 96_000, 0.3, [], 0, 10, 'rate limited by the API'],
+  ['Plan the docs site', 'asleep', 130, 57_000, 0.1, [], 0, 11],
+  ['Nightly data import (background)', 'stale', 2 * 24 * 60, 0, 0.7, [], 0, 6, 'retry the failed import?'],
+];
+const CWDS = ['~/price-crawler', '~/intro-video', '~/shop', '~/portfolio', '~/blog', '~/gallery', '~/newsletter', '~', '~'];
+
+export function demoChats(many = false) {
+  const now = Date.now(), out = [];
+  const reps = many ? 3 : 1;
+  for (let rep = 0; rep < reps; rep++) SPEC.forEach(([name, state, mins, written, mem, helpers, done, trade, question = ''], i) => {
+    const t = newTotals();
+    Object.assign(t, {
+      out: written, ctx: mem * COMPACT_AT, turns: 12 + i * 9, model: 'claude-opus-5-5', compactions: i % 3,
+      branch: ['main', 'main', 'feat/usage', 'main', 'main', 'perf', 'main', 'HEAD', 'main'][i],
+      recap: ['You\'re building a crawler that compares prices across shops. Next, rate-limit the API calls.', 'You\'re comparing animation styles for the intro video. Next, pick between paper cut-out and line art.', 'You\'re checking why the checkout test fails on CI.', '', 'You\'re drafting the launch post. Next, tighten the intro.', '', '', '', ''][i],
+      actions: ACTIONS.slice(i % 5, (i % 5) + 4).map((text, k) => ({ t: now - (4 - k) * 50_000, text })),
+      lastAct: state === 'quiet' ? now - mins * MIN : now,
+    });
+    t.turnMs = t.turns * (40_000 + i * 15_000);
+    const c = {
+      key: `demo-${rep}-${i}`, name: rep ? `${name} ${rep + 1}` : name, trade: (trade + rep * 5) % TRADES.length, seed: i * 1.7 + rep * 0.9 + 0.3,
+      totals: t, helpers: new Map(), done, startedAt: now - (400 - i * 20 - rep * 200) * MIN, cwd: CWDS[i],
+      state, since: now - mins * MIN, question,
+    };
+    helpers.forEach(([desc, m], k) => c.helpers.set('h' + k, { id: 'h' + k, desc, out: 4000 + k * 9000, born: now - m * MIN, active: true, leaving: 0, actions: [] }));
+    c.view = () => ({ state: c.state, since: c.since, question: c.question, note: '' });
+    out.push(c);
+  });
+  return out;
+}
+
+// A little life for the demo: tokens tick up, actions change, helpers come and go.
+export function demoTick(chats) {
+  const now = Date.now();
+  for (const c of chats) {
+    if (c.state !== 'working') continue;
+    if (Math.random() < 0.02) { c.totals.out += Math.floor(200 + Math.random() * 2000); c.totals.ctx = Math.min(COMPACT_AT, c.totals.ctx + 400); }
+    if (Math.random() < 0.012) { c.totals.actions.push({ t: now, text: ACTIONS[Math.floor(Math.random() * ACTIONS.length)] }); if (c.totals.actions.length > 8) c.totals.actions.shift(); }
+    const active = [...c.helpers.values()].filter((h) => h.active);
+    if (active.length < 3 && Math.random() < 0.003) { const id = 'h' + now; c.helpers.set(id, { id, desc: ['Review diff', 'Research fonts', 'Fetch product feeds'][Math.floor(Math.random() * 3)], out: 0, born: now, active: true, leaving: 0, actions: [] }); }
+    for (const h of active) { h.out += Math.random() < 0.05 ? 300 : 0; if (now - h.born > 40_000 && Math.random() < 0.002) { h.active = false; h.leaving = now; c.done++; } }
+  }
+}
+
+export function tradeChats() {
+  return TRADES.map((tr, i) => {
+    const c = { key: 'trade-' + i, name: tr.name, trade: i, seed: i * 0.37, totals: newTotals(), helpers: new Map(), done: 0, startedAt: i, cwd: '' };
+    c.view = (now) => ({ state: 'working', since: now, question: '', note: '' });
+    return c;
+  });
+}
+
+// The animation lab: one character whose state you switch by hand.
+export const LAB_KEYS = { w: 'working', q: 'quiet', d: 'done', i: 'idle', s: 'asleep', n: 'needs', e: 'stopped', x: 'stale' };
+export function labChat() {
+  const now = Date.now(), t = newTotals();
+  Object.assign(t, { out: 420_000, ctx: 0.4 * COMPACT_AT, recap: "You're trying out animations. Next, judge the transitions.",
+    actions: [{ t: now - 9000, text: 'reading anim.mjs' }, { t: now - 4000, text: 'editing view.mjs' }], lastAct: now });
+  const c = { key: 'lab', name: 'Animation lab', trade: 0, seed: 1.3, totals: t, helpers: new Map(), done: 0, startedAt: now - 30 * MIN, cwd: '',
+    state: 'idle', since: now, question: 'ok to push the branch?' };
+  c.view = () => ({ state: c.state, since: c.since, question: c.question, note: '' });
+  return c;
+}
+export function labKey(c, k, now = Date.now()) {
+  if (LAB_KEYS[k]) { if (c.state !== LAB_KEYS[k]) { c.state = LAB_KEYS[k]; c.since = now; } return true; }
+  if (k === 't') { c.trade = (c.trade + 1) % TRADES.length; return true; }
+  if (k === 'T') { c.trade = (c.trade + TRADES.length - 1) % TRADES.length; return true; }
+  if (k === 'h') { const id = 'h' + now; c.helpers.set(id, { id, desc: 'helper ' + (c.helpers.size + 1), out: 0, born: now, active: true, leaving: 0, actions: [] }); return true; }
+  if (k === 'f') { const h = [...c.helpers.values()].find((x) => x.active); if (h) { h.active = false; h.leaving = now; c.done++; } return true; }
+  return false;
+}

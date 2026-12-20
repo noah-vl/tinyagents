@@ -1,0 +1,161 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { memoryFraction, tok, ago } from '../src/view.mjs';
+
+test('memory is measured against the chat\'s own compaction point', () => {
+  assert.equal(memoryFraction({ ctx: 170000, compactAt: 340000 }), 0.5);
+  assert.equal(memoryFraction({ ctx: 180000, compactAt: 0 }), 0.5);
+});
+
+test('a chat past an old compaction point on a large-context model uses the large window', () => {
+  assert.equal(memoryFraction({ ctx: 910000, compactAt: 284266 }), 0.91);
+});
+
+test('memory never reads above full', () => {
+  assert.equal(memoryFraction({ ctx: 1200000, compactAt: 340000 }), 1);
+});
+
+test('numbers read short', () => {
+  assert.equal(tok(950), '950');
+  assert.equal(tok(1600000), '1.6M');
+  assert.equal(ago(4 * 60_000), '4m');
+});
+
+import { drawFrame } from '../src/view.mjs';
+import { Screen } from '../src/screen.mjs';
+import { planLayout } from '../src/layout.mjs';
+import { demoChats } from '../src/demo.mjs';
+
+function frame(ui, now = Date.now()) {
+  const scr = new Screen(); scr.resize(146, 47);
+  const list = demoChats(false).slice(0, 3);
+  const slots = list.map(() => ({ helperLine: false, helpers: false }));
+  const L = planLayout({ cols: 146, rows: 47, slots, cardHeight: null, selected: -1, scrollRow: 0, zoom: 'auto' });
+  scr.setScale(L.sx, L.sy);
+  drawFrame(scr, L, list, { scrollRow: 0, zoom: 'auto', mode: 'demo', ...ui }, now, 0);
+  return scr.tx.slice(0, 146).map((c) => (c ? c[0] : ' ')).join('');
+}
+
+test('the header hint offers enter to open once a chat is selected', () => {
+  assert.match(frame({ selected: -1 }), /select/);
+  assert.doesNotMatch(frame({ selected: -1 }), /enter open/);
+  assert.match(frame({ selected: 1 }), /enter open/);
+});
+
+test('the header shows the open result until the message expires', () => {
+  const now = 1_000_000;
+  assert.match(frame({ selected: 1, toast: { text: "can't open: its tab is not in cmux", until: now + 3000 } }, now), /its tab is not in cmux/);
+  assert.doesNotMatch(frame({ selected: 1, toast: { text: 'old news', until: now - 1 } }, now), /old news/);
+});
+
+function header(cols, n = 9) {
+  const scr = new Screen(); scr.resize(cols, 55);
+  const list = demoChats(false).slice(0, n);
+  const slots = list.map(() => ({ helperLine: false, helpers: false }));
+  const L = planLayout({ cols, rows: 55, slots, cardHeight: null, selected: -1, scrollRow: 0, zoom: 'auto' });
+  scr.setScale(L.sx, L.sy);
+  drawFrame(scr, L, list, { selected: -1, scrollRow: 0, zoom: 'auto', mode: 'demo' }, Date.now(), 0);
+  return scr.tx.slice(0, cols).map((c) => (c ? c[0] : ' ')).join('').trimEnd();
+}
+
+test('a narrow header drops whole parts, never cutting one, and keeps "needs you"', () => {
+  for (const cols of [40, 50, 60]) {
+    const h = header(cols);
+    assert.ok(h.length <= cols - 1, `fits at ${cols}: "${h}"`);
+    assert.match(h, /needs you/, `needs you at ${cols}`);
+    assert.match(h, /(chats?|working|you|written|quit)$/, `ends on a whole part at ${cols}: "${h}"`);
+  }
+  assert.match(header(146), /written/);
+});
+
+import { info, cardLines, nextStep } from '../src/view.mjs';
+
+// a minimal chat in a given state
+function chat(state, { totals = {}, view = {}, ...o } = {}) {
+  const now = 10_000_000;
+  const c = {
+    name: 'Price crawler', trade: 0, seed: 1, done: 6, startedAt: now - 6 * 3600e3, helpers: new Map(),
+    totals: { out: 1_600_000, ctx: 100_000, compactAt: 0, compactions: 0, turns: 12, turnMs: 480e3, recap: "You're building the crawler. Next, rate-limit the API calls.",
+      actions: [{ t: now - 5000, text: 'searching the web' }, { t: now - 2000, text: 'writing render.mjs' }, { t: now - 1000, text: 'briefing a helper: review the diff' }], ...totals },
+    ...o,
+  };
+  const v = { state, since: now - 4 * 60e3, ...view };
+  c.view = () => v;
+  return { c, v, now };
+}
+
+test('the state line reads as a phrase with its time', () => {
+  const phrase = (st) => { const { c, v, now } = chat(st); return info(c, v, now).stateText; };
+  assert.equal(phrase('working'), 'working for 4m');
+  assert.equal(phrase('needs'), 'needs you for 4m');
+  assert.equal(phrase('done'), 'done 4m ago');
+  assert.equal(phrase('idle'), 'idle for 4m');
+  assert.equal(phrase('asleep'), 'asleep for 4m');
+});
+
+test('memory shows at a glance only when nearly full', () => {
+  let { c, v, now } = chat('working');
+  assert.equal(info(c, v, now).memory, '');
+  ({ c, v, now } = chat('working', { totals: { ctx: 330_000 } }));
+  assert.equal(info(c, v, now).memory, 'memory 92%');
+});
+
+test('the third line: doing when working, the question when it needs you, the next step when done, nothing asleep', () => {
+  let { c, v, now } = chat('working');
+  assert.equal(info(c, v, now).doing, 'briefing a helper: review the diff');
+  ({ c, v, now } = chat('needs', { view: { question: 'ok to push?' } }));
+  assert.equal(info(c, v, now).doing, 'ok to push?');
+  ({ c, v, now } = chat('done'));
+  assert.equal(info(c, v, now).doing, 'next: rate-limit the API calls');
+  ({ c, v, now } = chat('idle', { totals: { recap: '' } }));
+  assert.equal(info(c, v, now).doing, 'last: briefing a helper: review the diff');
+  ({ c, v, now } = chat('asleep'));
+  assert.equal(info(c, v, now).doing, '');
+});
+
+test('nextStep pulls the next step out of a recap', () => {
+  assert.equal(nextStep("You're comparing styles. Next, pick between paper and line art."), 'pick between paper and line art');
+  assert.equal(nextStep('Next: ship it'), 'ship it');
+  assert.equal(nextStep("You're checking numbers."), '');
+  assert.equal(nextStep(''), '');
+});
+
+test('the card speaks in plain lines: recap, now, before, helpers, so far', () => {
+  const { c, v, now } = chat('working');
+  c.helpers.set('a', { active: true, desc: 'Fetch product feeds', born: now - 120e3, out: 6400 });
+  const lines = cardLines(c, v, 70, now);
+  const labels = lines.map((l) => l[0]).filter(Boolean);
+  assert.deepEqual(labels, ['now', 'before', 'helpers', 'so far']);
+  const text = (lab) => lines.find((l) => l[0] === lab)[1];
+  assert.match(lines[0][1], /^You're building the crawler/);
+  assert.equal(text('now'), 'briefing a helper: review the diff');
+  assert.equal(text('before'), 'writing render.mjs · searching the web');
+  assert.equal(text('helpers'), 'Fetch product feeds (2m) · 6 done');
+  assert.equal(text('so far'), 'running 6h · 1.6M tokens · memory 28% full');
+  assert.ok(!lines.some((l) => /turns|compaction|opus/.test(l[1])), 'no trivia');
+});
+
+test('a chat that is not working shows its last action with when, not "now"', () => {
+  const { c, v, now } = chat('done');
+  const labels = cardLines(c, v, 70, now).map((l) => l[0]);
+  assert.ok(labels.includes('last'));
+  assert.ok(!labels.includes('now'));
+});
+
+test('a finished helper stays on screen 2.2 s to wave and walk off', () => {
+  const { c, v, now } = chat('working');
+  c.helpers.set('a', { active: false, desc: 'x', born: now - 60e3, leaving: now - 2000 });
+  c.helpers.set('b', { active: false, desc: 'y', born: now - 60e3, leaving: now - 2500 });
+  assert.deepEqual(info(c, v, now).hs.map((h) => h.desc), ['x']);
+});
+
+test('the header is branded tinyagents, not claude', () => {
+  const h = header(146);
+  assert.match(h, /^\s*tinyagents\b/);
+  assert.doesNotMatch(h, /\bclaude\b/);
+});
+
+test('an unknown start time shows the state alone, never "for 20806d"', () => {
+  const { c, v, now } = chat('needs', { view: { since: 0 } });
+  assert.equal(info(c, v, now).stateText, 'needs you');
+});
