@@ -1,6 +1,6 @@
 {
   "name": "@noah-vl/tinyagents",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Watch your Claude Code chats at work, as tiny characters in your terminal.",
   "keywords": [
     "claude",
