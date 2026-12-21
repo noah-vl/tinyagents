@@ -121,3 +121,22 @@ test('a closed chat keeps its usage bars in the graph', () => {
   assert.equal(s.list().length, 0);
   assert.deepEqual(s.usageHists().map((h) => h.get(7)), [100]);
 });
+
+test('events that arrive before the chat list keep the newest, so a chat waiting on you shows it', () => {
+  const s = new ChatStore({ tradesFile: path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'av-ev-')), 't.json') });
+  const evs = Array.from({ length: 25000 }, (_, i) => ({ t: i, event: 'PreToolUse', tool_name: 'Read', session_id: 'a' }));
+  evs.push({ t: 25000, event: 'PermissionRequest', tool_name: 'Bash', session_id: 'a' });
+  s.applyEvents(evs);
+  s.updateList([{ sessionId: 'a', pid: 1, name: 'A', kind: 'interactive', status: 'busy' }], 26000);
+  assert.equal(s.list()[0].hook.state, 'needs');
+});
+
+test('a closed chat resumed in a new tab is not counted twice in the graph', () => {
+  const s = new ChatStore({ tradesFile: path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'av-rs-')), 't.json') });
+  s.updateList([{ sessionId: 'a', pid: 1, name: 'A', kind: 'interactive', status: 'idle' }], 1000);
+  s.list()[0].totals.hist.set(7, 100);
+  s.updateList([], 2000);
+  s.updateList([{ sessionId: 'a', pid: 2, name: 'A', kind: 'interactive', status: 'idle' }], 3000);
+  s.list()[0].totals.hist.set(7, 100);
+  assert.equal(s.usageHists().reduce((a, h) => a + (h.get(7) || 0), 0), 100);
+});

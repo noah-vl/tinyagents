@@ -159,6 +159,7 @@ export function cardHeight(c, now, cols, gridW) {
 }
 function drawCard(scr, c, now, top, gridW, areaW, maxH) {
   const w = cardWidth(scr.cols, gridW), inner = w - 4, lab = 9, v = c.view(now);
+  if (w < 16) return; // too narrow for a card to say anything
   const lines = cardLines(c, v, inner, now);
   if (lines.length + 2 > maxH) { lines.length = Math.max(1, maxH - 2); lines[lines.length - 1] = ['', '…', T.faint]; }
   const h = lines.length + 2;

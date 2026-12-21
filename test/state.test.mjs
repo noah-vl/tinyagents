@@ -142,3 +142,12 @@ test('a chat resumed after it ended starts idle, not ended', () => {
   assert.equal(h.state, 'idle');
   assert.equal(h.since, 5000);
 });
+
+test('a helper asks, you approve, its tool runs: the chat stops needing you', () => {
+  let h = newHookState();
+  h = applyEvent(h, { event: 'PreToolUse', tool_name: 'Agent', t: 1 });
+  h = applyEvent(h, { event: 'PermissionRequest', tool_name: 'Bash', agent_id: 'a1', t: 2 });
+  assert.equal(h.state, 'needs');
+  h = applyEvent(h, { event: 'PostToolUse', tool_name: 'Bash', agent_id: 'a1', t: 3 });
+  assert.equal(h.state, 'working');
+});

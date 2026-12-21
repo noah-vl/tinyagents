@@ -25,8 +25,14 @@ export function applyEvent(hook, ev) {
   const asks = e === 'PermissionRequest' || e === 'Elicitation'
     || (e === 'Notification' && NEEDS_NOTIFICATIONS.has(ev.notification_type))
     || (e === 'PreToolUse' && ASKING_TOOLS.has(ev.tool_name));
-  // a helper's own work says nothing about the main chat, unless the helper is asking
-  if (ev.agent_id && !asks) return { ...hook, seen: true };
+  // a helper's own work says nothing about the main chat, unless the helper is asking,
+  // or it carries on after you answered it (its tool ran, so the chat is working again)
+  if (ev.agent_id && !asks) {
+    if (hook.state === 'needs' && hook.askedBy === ev.agent_id && (e === 'PostToolUse' || e === 'PostToolUseFailure')) {
+      return { ...hook, state: 'working', since: ev.t, question: '', askedBy: '', seen: true };
+    }
+    return { ...hook, seen: true };
+  }
   if (hook.state === 'needs' && !asks && !ENDS_NEEDS.has(e)) return { ...hook, seen: true };
   if (asks) {
     state = 'needs'; question = e === 'PermissionRequest' && !ev.question ? `wants to use ${ev.tool_name || 'a tool'}` : askText(ev);
@@ -37,7 +43,8 @@ export function applyEvent(hook, ev) {
   else if (e === 'StopFailure') { state = 'stopped'; question = ev.error || ''; note = ''; }
   else if (e === 'SessionEnd') state = 'ended';
   else if (e === 'SessionStart') state = !hook.state || hook.state === 'ended' ? 'idle' : hook.state;
-  return { state, since: state !== hook.state ? ev.t : hook.since, note, question, seen: true };
+  const askedBy = asks ? ev.agent_id || '' : state === 'needs' ? hook.askedBy || '' : '';
+  return { state, since: state !== hook.state ? ev.t : hook.since, note, question, askedBy, seen: true };
 }
 
 // What the files say when no hook events have arrived for a chat.

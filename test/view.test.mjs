@@ -213,3 +213,16 @@ test('an update notice takes the top right; a passing message still wins for its
   assert.match(f, /opened Fix the test/);
   assert.doesNotMatch(f, /0\.1\.3/);
 });
+
+import { cardHeight as cardH } from '../src/view.mjs';
+
+test('a very narrow window with a chat selected does not crash', () => {
+  const list = demoChats(false).slice(0, 2), now = Date.now();
+  for (const cols of [1, 2, 3, 4, 5, 6, 8]) for (const rows of [3, 60, 200]) {
+    const scr = new Screen(); scr.resize(cols, rows);
+    const L = planLayout({ cols, rows, slots: list.map(() => ({})), selected: 0, cardHeight: (w) => cardH(list[0], now, cols, w) });
+    scr.setScale(L.sx, L.sy);
+    assert.doesNotThrow(() => drawFrame(scr, L, list, { selected: 0, scrollRow: 0, zoom: 'auto', mode: 'demo' }, now, 0), `${cols}x${rows}`);
+    assert.doesNotThrow(() => scr.render());
+  }
+});

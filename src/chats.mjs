@@ -83,8 +83,8 @@ export class ChatStore {
     }
     for (const key of [...this.chats.keys()]) {
       if (live.has(key)) continue;
-      const h = this.chats.get(key).totals.hist;
-      if (h.size) (this.goneHists ||= []).push(h);
+      const gone = this.chats.get(key), h = gone.totals.hist;
+      if (h.size) (this.goneHists ||= []).push({ sessionId: gone.sessionId, hist: h });
       if (this.goneHists && this.goneHists.length > 50) this.goneHists.shift();
       this.chats.delete(key);
     }
@@ -99,13 +99,19 @@ export class ChatStore {
   }
 
   // every chat's tokens-per-5-minutes, including chats closed while tinyagents ran
-  usageHists() { return [...this.list().map((c) => c.totals.hist), ...(this.goneHists || [])]; }
+  // (a closed chat resumed in a new tab reads the same transcript again, so its old copy goes)
+  usageHists() {
+    const live = this.list(), ids = new Set(live.map((c) => c.sessionId).filter(Boolean));
+    return [...live.map((c) => c.totals.hist), ...(this.goneHists || []).filter((g) => !ids.has(g.sessionId)).map((g) => g.hist)];
+  }
 
   applyEvents(events) {
     for (const ev of events) {
       const c = this.bySession.get(ev.session_id);
       if (c) c.hook = applyEvent(c.hook, ev);
-      else if (this.pending.length < 20000) this.pending.push({ ev, tries: 0 });
+      else this.pending.push({ ev, tries: 0 });
     }
+    // events for chats not listed yet wait; when too many, the oldest go, never the newest
+    if (this.pending.length > 20000) this.pending.splice(0, this.pending.length - 20000);
   }
 }
