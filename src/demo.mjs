@@ -99,13 +99,13 @@ export function labKey(c, k, now = Date.now()) {
   if (k === 'f') { const h = [...c.helpers.values()].find((x) => x.active); if (h) { h.active = false; h.leaving = now; c.done++; } return true; }
   const lab = (c.lab ||= {});
   if (k === 'l') { c.state = 'leaving'; c.since = now; return true; }
-  if (k === 'a') { c.anim = null; c.arriveNext = true; c.state = 'idle'; c.since = now; return true; }
+  if (k === 'a') { c.anim = null; c.arrivedAt = now; c.state = 'idle'; c.since = now; return true; }
   if (k === 'r') { if (c.anim) c.anim.forceRare = true; return true; }
   if (k === 'p') { if (c.anim) c.anim.poke(now); return true; }
   if (k === '[' || k === ']') { lab.tempo = Math.max(0.6, Math.min(1.8, (lab.tempo ?? 1) + (k === ']' ? 0.4 : -0.4))); return true; }
   if (k === '1') { lab.longRun = !lab.longRun; return true; }
   if (k === '2') { lab.tired = !lab.tired; return true; }
-  if (k === 'm') { c.totals.out = (Math.floor(c.totals.out / 1e6) + 1) * 1e6 + 1; return true; }
+  if (k === 'm') { c.totals.out = (Math.floor(c.totals.out / 1e6) + 1) * 1e6 + 1; c.fireworkAt = now; return true; }
   if (k === 'c') { const order = [undefined, 'santa', 'party', 'witch', 'nightcap', null]; c.hat = order[(order.indexOf(c.hat) + 1) % order.length]; return true; }
   return false;
 }

@@ -312,7 +312,7 @@ test('the pace is measured over the last half minute of writing', () => {
 test('a firework for every million written, but none for millions passed before we started watching', () => {
   const c = { totals: { out: 2_500_000 } };
   assert.equal(millionsCrossed(c), false, 'first look: just remembers');
-  c.totals.out = 2_900_000; assert.equal(millionsCrossed(c), false);
+  c.totals.out = 2_960_000; assert.equal(millionsCrossed(c), false);
   c.totals.out = 3_000_100; assert.equal(millionsCrossed(c), true);
   assert.equal(millionsCrossed(c), false, 'once per million');
 });
@@ -323,7 +323,7 @@ test('the lab can trigger every new moment', () => {
   const c = labChat();
   c.anim = { forceRare: false, poke() { this.poked = true; } };
   labKey(c, 'l'); assert.equal(c.state, 'leaving');
-  labKey(c, 'a'); assert.equal(c.arriveNext, true); assert.equal(c.anim, null); assert.equal(c.state, 'idle');
+  labKey(c, 'a'); assert.ok(c.arrivedAt > 0); assert.equal(c.anim, null); assert.equal(c.state, 'idle');
   c.anim = { forceRare: false, poke() { this.poked = true; } };
   labKey(c, 'r'); assert.equal(c.anim.forceRare, true);
   labKey(c, 'p'); assert.equal(c.anim.poked, true);
@@ -351,4 +351,77 @@ test('demo chats write at their own steady pace, however often they are ticked',
     assert.ok(Math.abs(r - slow[i]) < Math.max(6, r * 0.35), `${r} vs ${slow[i]}`);
   });
   assert.ok(Math.max(...fast) - Math.min(...fast) > 10, 'chats differ in pace');
+});
+
+// ── review fixes ──
+import { Leavers } from '../src/leavers.mjs';
+import { tradeChats } from '../src/demo.mjs';
+
+test('reading a chat\'s history (a sudden jump) is not counted as writing: no rush of speed', () => {
+  const c = { totals: { out: 0 } };
+  trackPace(c, 0);
+  c.totals.out = 3_400_000; // the transcript is read in one go
+  trackPace(c, 2000);
+  assert.equal(c.pace.rate, 0);
+  c.totals.out += 2 * 30; trackPace(c, 4000);
+  assert.ok(c.pace.rate > 10 && c.pace.rate < 50, `rate ${c.pace.rate}`);
+});
+
+test('no firework for millions loaded from history, only for millions written while watched', () => {
+  const c = { totals: { out: 0 } };
+  assert.equal(millionsCrossed(c), false);
+  c.totals.out = 3_400_000; assert.equal(millionsCrossed(c), false, 'history loaded');
+  c.totals.out = 3_999_900; c.totals.out = 3_999_990; assert.equal(millionsCrossed(c), false);
+  c.totals.out = 4_000_100; assert.equal(millionsCrossed(c), true);
+});
+
+test('only chats that appear after startup walk in, however late they are first drawn', () => {
+  const L = new Leavers(0);
+  const a = { key: 'a', view: () => ({}) }, b = { key: 'b', view: () => ({}) };
+  L.apply([a], 1000);
+  assert.equal(a.arrivedAt, undefined, 'there at startup');
+  L.apply([a, b], 9000);
+  assert.equal(b.arrivedAt, 9000, 'opened later');
+  L.apply([a, b], 60_000);
+  assert.equal(b.arrivedAt, 9000, 'marked once');
+});
+
+function frameWith(list, { cols = 120, rows = 40, mode = 'demo', zoom = 'big', selected = -1, now = Date.now() } = {}) {
+  const scr = new Screen(); scr.resize(cols, rows);
+  const slots = list.map(() => ({ helperLine: false, helpers: false }));
+  const L = planLayout({ cols, rows, slots, cardHeight: null, selected, scrollRow: 0, zoom, top: 2 });
+  scr.setScale(L.sx, L.sy);
+  drawFrame(scr, L, list, { selected, scrollRow: 0, zoom, mode }, now, 0);
+  return { scr, L };
+}
+
+test('with a hat on, the "!" stays inside its own slot', () => {
+  for (const zoom of ['big', 'small']) {
+    const list = demoChats(false).slice(0, 6);
+    list.forEach((c) => { c.hat = 'santa'; });
+    const { scr, L } = frameWith(list, { zoom });
+    const second = L.slots.find((s) => s.row > L.slots[0].row && list[s.i].view(Date.now()).state === 'needs')
+      || L.slots.find((s) => list[s.i].view(Date.now()).state === 'needs');
+    for (let r = 0; r < second.row; r++) for (let x = second.col; x < second.col + second.w; x++) {
+      const cell = scr.tx[r * scr.cols + x];
+      assert.ok(!cell || cell[0] !== '!', `${zoom}: "!" at row ${r}, slot starts at ${second.row}`);
+    }
+  }
+});
+
+test('the trades gallery and the lab work at each trade\'s own speed', () => {
+  const list = tradeChats();
+  for (let i = 0; i < 40; i++) frameWith(list, { mode: 'trades', now: 1_000_000 + i * 100 });
+  const drawn = list.filter((c) => c.anim);
+  assert.ok(drawn.length >= 4);
+  for (const c of drawn) assert.ok(Math.abs(c.anim.tempo - 1) < 0.05, `tempo ${c.anim.tempo}`);
+});
+
+test('a chat that is leaving no longer counts in the header total', () => {
+  const list = demoChats(false).slice(0, 3);
+  const total = list.reduce((n, c) => n + c.totals.out, 0);
+  const ghost = Object.create(list[0]); ghost.view = () => ({ ...list[0].view(Date.now()), state: 'leaving' });
+  const { scr } = frameWith([ghost, list[1], list[2]], { cols: 160 });
+  const h = scr.tx.slice(0, 160).map((c) => (c ? c[0] : ' ')).join('');
+  assert.ok(!h.includes(tok(total) + ' written'), h);
 });

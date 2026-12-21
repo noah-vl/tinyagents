@@ -63,6 +63,7 @@ const HATS = {
   witch: { at: 3, rows: ['.......PP...', '......PPP...', '.....PyPP...', 'PPPPPPPPPPPP'] },
   nightcap: { at: 3, rows: ['...........w', '.......UUUU.', '....UUUUU...', '..uuuuuuuuuu'] },
 };
+export const hatHeight = (kind) => (HATS[kind] ? HATS[kind].rows.length : 0);
 export function drawHat(s, x, by, kind, k = 1) {
   const h = HATS[kind];
   if (!h) return;

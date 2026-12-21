@@ -65,10 +65,14 @@ const CONFETTI_MS = 1800, FIREWORK_MS = 2400;
 // ── pace: work speed follows how fast a chat is writing ──
 // 0 tokens a second → 0.6 (thinking), about 20 → 1.1, 48 and up → 1.8
 export const tempoFor = (rate) => Math.max(0.6, Math.min(1.8, 0.6 + rate / 40));
+// Nobody writes faster than this: a bigger jump is history being read in, not writing.
+const READ_IN = 2000; // tokens a second
 // tokens a second over the last half minute, sampled every 2 s
 export function trackPace(c, now) {
   const P = c.pace || (c.pace = { samples: [], rate: 0, at: -Infinity });
   if (now - P.at < 2000) return P.rate;
+  const last = P.samples[P.samples.length - 1];
+  if (last && (c.totals.out - last[1]) / Math.max(1, (now - last[0]) / 1000) > READ_IN) P.samples = []; // start over
   P.at = now; P.samples.push([now, c.totals.out]);
   while (P.samples.length > 2 && now - P.samples[0][0] > 30_000) P.samples.shift();
   const [t0, o0] = P.samples[0];
@@ -77,17 +81,20 @@ export function trackPace(c, now) {
 }
 // true once each time the chat passes another million tokens written (not for ones it had already)
 export function millionsCrossed(c) {
-  const m = Math.floor(c.totals.out / 1e6);
-  if (c.millions == null) { c.millions = m; return false; }
+  const out = c.totals.out, m = Math.floor(out / 1e6);
+  const jump = out - (c.lastOut ?? out);
+  c.lastOut = out;
+  if (c.millions == null || jump > 100_000) { c.millions = m; return false; } // history read in
   if (m > c.millions) { c.millions = m; return true; }
   return false;
 }
 // a screen for one slot: fades everything by k (a character walking in or out) and keeps
 // it inside the slot's columns [x0, x1), so a walker appears from the slot's own edge
-function faded(scr, k, x0, x1) {
+function faded(scr, k, x0, x1, y0 = 0) {
   const f = Object.create(scr), tint = (c) => (k >= 1 ? c : dimc(c, k));
-  f.put = (x, y, c) => { if (c && x >= x0 && x < x1) scr.put(x, y, tint(c)); };
-  if (scr.dot) f.dot = (x, y, c) => { if (c && x >= x0 && x < x1) scr.dot(x, y, tint(c)); };
+  const inside = (x, y) => k > 0.03 && x >= x0 && x < x1 && y >= y0; // fully faded draws nothing
+  f.put = (x, y, c) => { if (c && inside(x, y)) scr.put(x, y, tint(c)); };
+  if (scr.dot) f.dot = (x, y, c) => { if (c && inside(x, y)) scr.dot(x, y, tint(c)); };
   return f;
 }
 const MOTION = { still: 0, work: 1, fast: 2 };
@@ -145,12 +152,13 @@ function drawSlot(scr, c, v, s, sel, t, now, opts) {
   const vs = v.state;
   const P2C = (x) => Math.round(x / scr.sx), P2R = (y) => Math.floor(y / scr.sy);
   const scale = scr.sy === 3 ? 'small' : 'big';
-  const arrive = (opts.arrive || c.arriveNext) && vs !== 'leaving';
-  if (!c.anim) { c.anim = createAnimator({ seed: c.seed, trade: tr, state: arrive ? 'new' : vs, now }); c.arriveNext = false; }
+  // only a chat that opened in the last few seconds walks in (not one first scrolled to)
+  const arrive = c.arrivedAt != null && now - c.arrivedAt < 3000 && vs !== 'leaving';
+  if (!c.anim) c.anim = createAnimator({ seed: c.seed, trade: tr, state: arrive ? 'new' : vs, now });
   trackPace(c, now);
   const lab = c.lab || {};
   const ctx = {
-    tempo: lab.tempo ?? tempoFor(c.pace.rate),
+    tempo: lab.tempo ?? (opts.ownPace ? 1 : tempoFor(c.pace.rate)),
     tired: lab.tired ?? memoryFraction(c.totals) >= MEMORY_WARN,
     longRun: lab.longRun ?? (vs === 'working' && now - (v.since || now) > 3600e3),
   };
@@ -168,6 +176,7 @@ function drawSlot(scr, c, v, s, sel, t, now, opts) {
   const floor = y + 10;
   const dim = vs === 'stale' ? 0.6 : vs === 'stopped' ? 0.85 : vs === 'asleep' && f.settled ? 0.75 : 1;
   const g = faded(scr, f.fade ?? 1, s.col * scr.sx, (s.col + s.w) * scr.sx);
+  const fx = faded(scr, 1, s.col * scr.sx, (s.col + s.w) * scr.sx, s.row * scr.sy); // effects stay in the slot
 
   g.line(x + 1, floor, x + Math.min(33, (s.w - 3) * scr.sx), floor, sel ? T.groundSel : T.ground);
   tr.draw(g, { x, y, by, floor, p: f.p, t, progress, hand: handOf(x + f.dx, by, f.armR), active: f.toolActive, beat: f.beat, seed: c.seed });
@@ -177,12 +186,14 @@ function drawSlot(scr, c, v, s, sel, t, now, opts) {
   // a bead of sweat runs down from the brow after an hour of work
   if (f.sweat && f.beat && f.beat.u < 0.9) scr.put(x + f.dx + 15, by + 1 + Math.floor(f.beat.u * 5), C.u);
   // the finish: confetti from the head
-  if (c.anim.cheerAt != null && now - c.anim.cheerAt < CONFETTI_MS) { confetti(scr, x + f.dx + 9, by - 1, floor, now - c.anim.cheerAt, c.seed); moving(scr, 'fast'); }
+  if (c.anim.cheerAt != null && now - c.anim.cheerAt < CONFETTI_MS) { confetti(fx, x + f.dx + 9, by - 1, floor, now - c.anim.cheerAt, c.seed); moving(scr, 'fast'); }
   // every million tokens written: a small firework above
   if (millionsCrossed(c)) c.fireworkAt = now;
-  if (c.fireworkAt && now - c.fireworkAt < FIREWORK_MS) { firework(scr, x + f.dx + 24, Math.max(1, y - 8), now - c.fireworkAt, c.seed); moving(scr, 'fast'); }
+  if (c.fireworkAt && now - c.fireworkAt < FIREWORK_MS) { firework(fx, x + f.dx + 24, Math.max(s.row * scr.sy + 7, y - 8), now - c.fireworkAt, c.seed); moving(scr, 'fast'); }
 
-  const headRow = P2R(by) - 1 - (hat ? Math.ceil(5 / scr.sy) : 0), mid = P2C(x + f.dx + 8);
+  // the "!" or "✓" sits just above the head; with a hat on there's no room above, so it
+  // goes beside the hat instead. Never above the slot.
+  const headRow = Math.max(s.row + 1, P2R(by) - 1), mid = P2C(x + f.dx + (hat ? 19 : 8));
   if (vs === 'leaving') {
     const r0 = s.row + headRows(scale) + Math.ceil(11 / scr.sy);
     scr.text(s.col + 2, r0, trunc(c.name, s.w - 3), dimc(T.name, 0.5 * (f.fade ?? 1)), true);
@@ -193,11 +204,11 @@ function drawSlot(scr, c, v, s, sel, t, now, opts) {
     // the "!" pops up once the character has stopped, with a little bounce, then bobs now and then
     const e = now - c.anim.since - (c.anim.chain.includes('freeze') ? CLIPS.freeze.ms : 0);
     const dy = e < 0 ? null : e < 110 ? 2 : e < 240 ? 1 : e < 340 ? 0 : (t + c.seed) % 2.6 < 0.22 ? 1 : 0;
-    if (dy != null) scr.text(mid, headRow - dy, '!', T.needs, true);
+    if (dy != null) scr.text(mid, Math.max(s.row + 1, headRow - dy), '!', T.needs, true);
   }
   if ((vs === 'stopped' || vs === 'stale') && f.settled) scr.text(mid, headRow, '!', T.box, true);
   if (vs === 'done') scr.text(mid, headRow, '✓', T.done);
-  if (vs === 'quiet') scr.text(P2C(x + 7), headRow, '…', T.dim);
+  if (vs === 'quiet') scr.text(hat ? mid : P2C(x + 7), headRow, '…', T.dim);
   if (vs === 'asleep' && f.settled) for (let k = 0; k < 2; k++) { const q = (t * 0.22 + k * 0.5) % 1; scr.text(P2C(x + 15) + Math.round(q * 3), headRow + 1 - Math.floor(q * 3), q < 0.5 ? 'z' : 'Z', dimc(T.sleep, 1 - q * 0.5)); }
 
   const r0 = s.row + headRows(scale) + Math.ceil(11 / scr.sy), tw = s.w - 3;
@@ -344,7 +355,7 @@ export function drawFrame(scr, L, list, ui, now, t) {
   const trades = ui.mode === 'trades', lab = ui.mode === 'lab';
   for (const s of L.slots) {
     drawSlot(scr, list[s.i], views[s.i], s, s.i === ui.selected, t, now, {
-      namesOnly: trades, animateProgress: ui.mode !== 'live', arrive: !!ui.arrive,
+      namesOnly: trades, animateProgress: ui.mode !== 'live', ownPace: trades || lab,
     });
   }
   if (ui.graph) drawGraph(scr, ui.graph, 1);
@@ -370,7 +381,7 @@ export function drawFrame(scr, L, list, ui, now, t) {
   // header
   const count = (...st) => views.filter((v) => st.includes(v.state)).length;
   const working = count('working', 'quiet'), needs = count('needs');
-  const total = list.reduce((a, c) => a + c.totals.out, 0);
+  const total = list.reduce((a, c, i) => a + (views[i].state === 'leaving' ? 0 : c.totals.out), 0);
   // parts in order; on a narrow window the least important go first, whole
   const parts = [
     { text: 'tinyagents', fg: T.name, bold: true, keep: 5 },

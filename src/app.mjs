@@ -20,7 +20,6 @@ import { fileURLToPath } from 'node:url';
 import { Leavers } from './leavers.mjs';
 
 const FRAME_MS = { fast: 1000 / 24, work: 1000 / 12, still: 200 };
-const ARRIVE_AFTER = 5000; // chats found at startup are simply there; later ones walk in
 const HOOKS_TIP = hooksTip(path.dirname(fileURLToPath(import.meta.url)));
 
 // the hooks write events.jsonl; until it exists, a tip at the bottom says how to set them up
@@ -86,7 +85,7 @@ export function run(argv) {
   const say = (text, ok) => { ui.toast = { text, ok, until: Date.now() + 3000 }; };
   const openChat = (i) => {
     const c = chats()[i];
-    if (!c) return;
+    if (!c || c.view(Date.now()).state === 'leaving') return;
     if (mode !== 'live') return say("demo chats can't be opened", false);
     say('opening ' + (c.name || 'chat') + '…', true);
     jumpTo(c).then((r) => say(r.text, r.ok), () => say("couldn't switch to its tab", false));
@@ -138,7 +137,8 @@ export function run(argv) {
   const t0 = performance.now();
   let timer = null;
   const frame = () => {
-    const t = (performance.now() - t0) / 1000, now = Date.now();
+    lastFrame = performance.now();
+    const t = (lastFrame - t0) / 1000, now = Date.now();
     if (mode === 'demo') demoTick(fixed, now);
     shown = mode === 'live' ? leavers.apply(sorted(), now) : sorted();
     const list = shown;
@@ -162,13 +162,15 @@ export function run(argv) {
       cardHeight: sel >= 0 ? (gridW) => cardHeight(list[sel], now, scr.cols, gridW) : null,
     });
     ui.scrollRow = L.scrollRow;
-    drawFrame(scr, L, list, { ...ui, selected: sel, footer, graph, problem: store && store.problem, arrive: mode === 'live' && now - startedAt > ARRIVE_AFTER }, now, t);
+    drawFrame(scr, L, list, { ...ui, selected: sel, footer, graph, problem: store && store.problem }, now, t);
     out.write('\x1b[?2026h' + scr.render() + '\x1b[?2026l');
     // only as many frames as the motion on screen needs
     timer = setTimeout(frame, FRAME_MS[scr.motion] || FRAME_MS.still);
   };
-  const startedAt = Date.now();
-  function nudge() { clearTimeout(timer); frame(); }
+  // input redraws at once, but no more than one frame per fastest interval (a trackpad
+  // swipe sends a hundred events a second)
+  let lastFrame = 0;
+  function nudge() { clearTimeout(timer); timer = setTimeout(frame, Math.max(0, lastFrame + FRAME_MS.fast - performance.now())); }
   frame();
 }
 
