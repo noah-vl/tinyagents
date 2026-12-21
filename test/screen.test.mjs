@@ -46,3 +46,23 @@ test('text colours read at least 4.5:1 on a dark terminal background', () => {
     assert.ok(contrast(T[k], bg) >= 4.5, `${k} is only ${contrast(T[k], bg).toFixed(2)}:1`);
   }
 });
+
+test('text never sends control characters to the terminal', () => {
+  const s = new Screen(); s.resize(30, 3);
+  s.text(0, 0, 'a\nb\x1b]52;c;aGk=\x07z\x9b', [255, 255, 255]);
+  const out = s.render();
+  assert.doesNotMatch(out.replace(/\x1b\[[0-9;]*[A-Za-z]/g, ''), /[\x00-\x1f\x7f-\x9f]/);
+  assert.doesNotMatch(out, /\x1b\]/, "no OSC escape reaches the terminal");
+});
+
+test('wide characters take two cells and keep the rest of the row in place', () => {
+  const s = new Screen(); s.resize(12, 2);
+  const w = s.text(0, 0, '名前😀ok', [255, 255, 255]);
+  assert.equal(w, 8, 'returns the width in columns');
+  assert.equal(s.tx[6][0], 'o');
+  assert.equal(s.tx[7][0], 'k');
+  s.text(0, 1, 'abcdefghij名', [255, 255, 255]);
+  assert.notEqual(s.tx[1 * 12 + 11]?.[0], '名', 'a wide character that would cross the edge is not drawn');
+  const out = s.render();
+  assert.doesNotMatch(out, /\uFE0F|\u200D/);
+});

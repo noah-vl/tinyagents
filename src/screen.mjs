@@ -21,6 +21,17 @@ export const dimc = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 
 // ───────────────────────── screen: half-block pixels + text ─────────────────────────
 
+const CONTROL = /[\x00-\x1f\x7f-\x9f]/;
+// columns a character takes in a terminal: 0 for joiners and combining marks, 2 for wide ones
+export function charWidth(ch) {
+  const c = ch.codePointAt(0);
+  if ((c >= 0x300 && c <= 0x36f) || (c >= 0x200b && c <= 0x200f) || (c >= 0xfe00 && c <= 0xfe0f) || c === 0x20e3 || (c >= 0xe0100 && c <= 0xe01ef)) return 0;
+  if ((c >= 0x1100 && c <= 0x115f) || (c >= 0x2e80 && c <= 0xa4cf && c !== 0x303f) || (c >= 0xac00 && c <= 0xd7a3) || (c >= 0xf900 && c <= 0xfaff)
+    || (c >= 0xfe30 && c <= 0xfe4f) || (c >= 0xff00 && c <= 0xff60) || (c >= 0xffe0 && c <= 0xffe6)
+    || (c >= 0x1f300 && c <= 0x1f64f) || (c >= 0x1f680 && c <= 0x1f6ff) || (c >= 0x1f900 && c <= 0x1faff) || (c >= 0x20000 && c <= 0x3fffd)) return 2;
+  return 1;
+}
+
 export class Screen {
   // sx × sy pixels per text cell: 1 × 2 with half blocks (big), 2 × 3 with sextants (compact)
   setScale(sx, sy) { if (sx === this.sx && sy === this.sy) return false; this.sx = sx; this.sy = sy; if (this.cols) this.resize(this.cols, this.rows); return true; }
@@ -57,15 +68,23 @@ export class Screen {
       }
     });
   }
+  // Draws text and returns its width in columns. Control characters become spaces (a chat
+  // name or file name must never reach the terminal as an escape sequence), wide characters
+  // (CJK, emoji) take two cells, and zero-width ones are dropped.
   text(col, row, str, fg, bold = false) {
     col = Math.round(col); row = Math.round(row);
-    if (row < 0 || row >= this.rows) return 0;
-    const chars = [...str];
-    chars.forEach((ch, i) => {
-      const x = col + i;
-      if (x >= 0 && x < this.cols) this.tx[row * this.cols + x] = [ch, fg, bold];
-    });
-    return chars.length;
+    let x = col;
+    for (const ch of String(str)) {
+      const w = charWidth(ch);
+      if (!w) continue;
+      if (row >= 0 && row < this.rows && x >= 0 && x + w <= this.cols) {
+        const i = row * this.cols + x;
+        this.tx[i] = [w === 1 && CONTROL.test(ch) ? ' ' : ch, fg, bold];
+        if (w === 2) this.tx[i + 1] = ['', fg, bold];
+      } else if (row >= 0 && row < this.rows && x >= 0 && x < this.cols) this.tx[row * this.cols + x] = [' ', fg, bold];
+      x += w;
+    }
+    return x - col;
   }
   render() {
     const { cols, rows, W, px, tx, prev } = this;
@@ -78,6 +97,11 @@ export class Screen {
         const i = row * cols + col;
         let ch, f = '39', b = '49', bo = '22';
         const t = tx[i];
+        if (t && t[0] === '') {
+          // right half of a wide character: the terminal filled it when the left half was written
+          prev[i] = 'wide'; if (cur === i - 1) cur = i;
+          continue;
+        }
         if (t) { ch = t[0]; f = '38;2;' + rgb(t[1]); bo = t[2] ? '1' : '22'; }
         else if (this.sx === 2) {
           // sextant: up to six pixels, drawn with the two most common colours
@@ -108,7 +132,9 @@ export class Screen {
           else { ch = '▄'; f = '38;2;' + rgb(bot); }
         }
         const sig = ch === ' ' ? ' ' + b : ch + f + b + bo;
-        if (prev[i] === sig) continue;
+        // a wide character is rewritten when the cell beside it was something else last frame
+        const wide = t && col + 1 < cols && tx[i + 1] && tx[i + 1][0] === '';
+        if (prev[i] === sig && (!wide || prev[i + 1] === 'wide')) continue;
         prev[i] = sig;
         if (cur !== i - 1 || col === 0) out += `\x1b[${row + 1};${col + 1}H`;
         const sgr = [];

@@ -38,3 +38,12 @@ test('when hooks already made the new folder, migrateHome moves over the files i
   assert.equal(fs.readFileSync(path.join(newDir, 'events.jsonl'), 'utf8'), 'new\n');
   assert.equal(fs.existsSync(path.join(oldDir, 'trades.json')), false);
 });
+
+test('ensureHome makes the data folder private, also when it already exists', async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'av-eh-'));
+  fs.chmodSync(home, 0o755);
+  const { spawnSync } = await import('node:child_process');
+  const r = spawnSync(process.execPath, ['-e', "import('" + path.join(import.meta.dirname, '..', 'src', 'paths.mjs') + "').then((m) => m.ensureHome())"], { env: { ...process.env, TINYAGENTS_HOME: home } });
+  assert.equal(r.status, 0, r.stderr.toString());
+  assert.equal(fs.statSync(home).mode & 0o777, 0o700);
+});

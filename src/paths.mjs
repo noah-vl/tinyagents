@@ -27,5 +27,7 @@ export function migrateHome(oldDir = OLD_HOME_DIR, newDir = HOME_DIR) {
 
 export function ensureHome() {
   if (!process.env.TINYAGENTS_HOME) migrateHome();
-  fs.mkdirSync(HOME_DIR, { recursive: true });
+  // private to you: it holds the questions your chats ask
+  fs.mkdirSync(HOME_DIR, { recursive: true, mode: 0o700 });
+  try { if ((fs.statSync(HOME_DIR).mode & 0o077) !== 0) fs.chmodSync(HOME_DIR, 0o700); } catch {}
 }
