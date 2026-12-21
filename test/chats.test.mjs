@@ -140,3 +140,13 @@ test('a closed chat resumed in a new tab is not counted twice in the graph', () 
   s.list()[0].totals.hist.set(7, 100);
   assert.equal(s.usageHists().reduce((a, h) => a + (h.get(7) || 0), 0), 100);
 });
+
+test('only statuses that mean waiting show as needs you; a status Claude Code adds later shows as idle', () => {
+  const s = new ChatStore({ tradesFile: path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'av-st-')), 't.json') });
+  const st = (status) => { s.updateList([{ sessionId: 'x', pid: 9, name: 'X', kind: 'interactive', status }], 1000); return s.list()[0].status; };
+  assert.equal(st('blocked'), 'needs');
+  assert.equal(st('waiting'), 'needs');
+  assert.equal(st('needs_input'), 'needs');
+  assert.equal(st('archived'), 'idle');
+  assert.equal(st('busy'), 'working');
+});

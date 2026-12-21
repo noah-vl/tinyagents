@@ -151,3 +151,8 @@ test('a helper asks, you approve, its tool runs: the chat stops needing you', ()
   h = applyEvent(h, { event: 'PostToolUse', tool_name: 'Bash', agent_id: 'a1', t: 3 });
   assert.equal(h.state, 'working');
 });
+
+test('without hooks, a slow MCP tool is not mistaken for a permission prompt', () => {
+  const f = fallbackState({ kind: 'interactive', status: 'working', statusSince: 0, pendingTool: 'mcp__claude-in-chrome__navigate', pendingSince: 0 }, 60_000);
+  assert.notEqual(f.state, 'needs');
+});

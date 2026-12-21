@@ -75,3 +75,33 @@ test('a change seen while claude agents is still running is polled once that run
   p.tick();                    // the next tick sees the change it missed
   assert.equal(runs, 2);
 });
+
+import { pollHelpers } from '../src/sources.mjs';
+import { newTotals, listHelpers } from '../src/transcript.mjs';
+
+function chatWithHelper(bytes) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'av-hb-')), t = path.join(dir, 's.jsonl');
+  fs.writeFileSync(t, '');
+  fs.mkdirSync(path.join(dir, 's', 'subagents'), { recursive: true });
+  const line = JSON.stringify({ type: 'assistant', timestamp: new Date().toISOString(), message: { id: 'msg_' + dir.slice(-6), usage: { output_tokens: 1 }, content: [] } }) + '\n';
+  fs.writeFileSync(path.join(dir, 's', 'subagents', 'agent-h1.jsonl'), line + ' '.repeat(Math.max(0, bytes - line.length)) + '\n');
+  return { transcript: t, totals: newTotals(), helpers: new Map(), done: 0 };
+}
+
+test('the helper read budget is shared by all chats in a tick, so startup never reads chats x 48 MB at once', () => {
+  const a = chatWithHelper(300), b = chatWithHelper(300), budget = { left: 250 };
+  pollHelpers(a, Date.now(), budget);
+  pollHelpers(b, Date.now(), budget);
+  assert.equal(a.helpers.size, 1);
+  assert.equal(b.helpers.size, 0, 'the second chat waits for the next tick');
+  pollHelpers(b, Date.now(), { left: 400 });
+  assert.equal(b.helpers.size, 1);
+});
+
+test('listHelpers skips reading the details of helpers already known to be finished', () => {
+  const c = chatWithHelper(10);
+  const meta = path.join(path.dirname(c.transcript), 's', 'subagents', 'agent-h1.meta.json');
+  fs.writeFileSync(meta, JSON.stringify({ description: 'Review diff' }));
+  assert.equal(listHelpers(c.transcript)[0].desc, 'Review diff');
+  assert.equal(listHelpers(c.transcript, (id) => id === 'h1')[0].desc, undefined);
+});

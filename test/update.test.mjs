@@ -44,3 +44,16 @@ test('the notice says how to update for each kind of install', () => {
   assert.equal(updateNotice('0.1.3', 'clone'), null);
   assert.equal(updateNotice(null, 'global'), null);
 });
+
+test('pnpm dlx, bunx and yarn dlx count as one-off runs, like npx', () => {
+  assert.equal(installKind('/home/u/.cache/pnpm/dlx/abc/node_modules/@noah-vl/tinyagents'), 'npx');
+  assert.equal(installKind('/home/u/.bun/install/cache/@noah-vl/tinyagents@0.1.3'), 'npx');
+  assert.equal(installKind('/tmp/xfs-1234/dlx-5678/node_modules/@noah-vl/tinyagents'), 'npx');
+});
+
+test('the hooks plugin carries the same version as the package, so claude plugin update picks up new hooks', () => {
+  const root = path.join(import.meta.dirname, '..');
+  const v = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'plugin', '.claude-plugin', 'plugin.json'), 'utf8')).version, v);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, '.claude-plugin', 'marketplace.json'), 'utf8')).plugins[0].version, v);
+});

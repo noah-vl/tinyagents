@@ -7,7 +7,7 @@ import { newHookState, applyEvent, fallbackState, viewState } from './state.mjs'
 import { pickTrade } from './trades.mjs';
 
 const STATUS = (s) => (s === 'busy' || s === 'running' || s === 'working' || s === 'shell' ? 'working'
-  : !s || s === 'idle' || s === 'done' || s === 'completed' ? 'idle' : 'needs');
+  : /block|wait|need|input|permission/.test(String(s || '')) ? 'needs' : 'idle');
 
 export const chatKey = (r) => (r.kind === 'background' || !r.pid ? 'job:' + r.id : 'pid:' + r.pid);
 

@@ -85,14 +85,15 @@ export function findTranscript(sessionId, cwd) {
 const HELPER_GONE_AFTER = 5 * 60_000;
 const HELPER_BUDGET = 48 << 20; // bytes of new helper transcripts read per tick, so startup never freezes
 
-function pollHelpers(c, now) {
+// budget is shared by every chat in one tick: { left: bytes }
+export function pollHelpers(c, now, budget = { left: HELPER_BUDGET }) {
   if (!c.transcript) return;
-  let budget = HELPER_BUDGET;
-  for (const info of listHelpers(c.transcript)) {
+  const finished = (id) => { const h = c.helpers.get(id); return !!h && !h.active; };
+  for (const info of listHelpers(c.transcript, finished)) {
     let h = c.helpers.get(info.id);
     if (!h) {
-      if (budget <= 0) continue;
-      budget -= info.size;
+      if (budget.left <= 0) continue;
+      budget.left -= info.size;
       h = { id: info.id, desc: info.desc, out: 0, actions: [], lastAct: 0, pending: null, born: 0, active: false, leaving: 0, tail: null };
       c.helpers.set(info.id, h);
       const gone = info.finished || now - info.mtime > HELPER_GONE_AFTER;
@@ -104,7 +105,7 @@ function pollHelpers(c, now) {
     }
     if (!h.active) continue;
     if (h.tail) readNew(h.tail, c.totals);
-    if (info.finished || now - info.mtime > HELPER_GONE_AFTER) { h.active = false; h.leaving = now; h.tail = null; c.done++; }
+    if (info.finished || now - info.mtime > HELPER_GONE_AFTER) { h.active = false; h.leaving = now; h.tail = null; h.actions = []; c.done++; }
   }
 }
 
@@ -117,7 +118,8 @@ function refreshFiles(store, now) {
       const s = readSessionFile(c.pid);
       if (s?.statusUpdatedAt) c.statusSince = s.statusUpdatedAt;
     }
-    if (!c.transcript && c.sessionId) c.transcript = findTranscript(c.sessionId, c.cwd);
+    // a new chat's transcript appears with its first message; look again every 10 s, not every second
+    if (!c.transcript && c.sessionId && !(now - (c.lookedAt || 0) < 10_000)) { c.lookedAt = now; c.transcript = findTranscript(c.sessionId, c.cwd); }
   }
   // the first read of a transcript can be 100+ MB, so do one per tick
   const pending = store.list().find((c) => !c.scanned && c.transcript);
@@ -148,7 +150,12 @@ export function startPolling(store, onChange = () => {}) {
   });
   const timers = [
     setInterval(() => poller.tick(), 1000),
-    setInterval(() => { refreshFiles(store, Date.now()); if (++tick % 2 === 0) for (const c of store.list()) if (c.scanned) pollHelpers(c, Date.now()); }, 1000),
+    setInterval(() => {
+      refreshFiles(store, Date.now());
+      if (++tick % 2) return;
+      const budget = { left: HELPER_BUDGET };
+      for (const c of store.list()) if (c.scanned) pollHelpers(c, Date.now(), budget);
+    }, 1000),
     setInterval(() => pumpEvents(store, events, eventsFile), 500),
   ];
   poller.tick().then(() => refreshFiles(store, Date.now()));

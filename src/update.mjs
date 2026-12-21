@@ -37,7 +37,8 @@ export async function checkForUpdate({ dir, current, now = Date.now(), off = !!p
 // how this copy was installed, which decides how to update it
 export function installKind(root) {
   if (fs.existsSync(path.join(root, '.git'))) return 'clone';
-  return root.includes(`${path.sep}_npx${path.sep}`) ? 'npx' : 'global';
+  // npx, pnpm dlx, yarn dlx and bunx unpack into a cache and fetch the newest version each run
+  return /[\\/](_npx|dlx[^\\/]*|\.bun[\\/]install[\\/]cache)[\\/]/.test(root) ? 'npx' : 'global';
 }
 
 export function updateNotice(latest, kind) {

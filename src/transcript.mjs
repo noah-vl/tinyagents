@@ -178,16 +178,18 @@ export function readNew(tail, t) {
 }
 
 // The helpers (subagents) a transcript has spawned.
-export function listHelpers(transcriptFile) {
+// skip(id): true for helpers already known to be finished, whose files need no reading
+export function listHelpers(transcriptFile, skip = () => false) {
   const dir = path.join(transcriptFile.replace(/\.jsonl$/, ''), 'subagents');
   let names; try { names = fs.readdirSync(dir); } catch { return []; }
   const out = [];
   for (const n of names) {
     if (!n.startsWith('agent-') || !n.endsWith('.jsonl')) continue;
-    const file = path.join(dir, n);
+    const file = path.join(dir, n), id = n.slice(6, -6);
+    if (skip(id)) { out.push({ id, file }); continue; }
     let meta = {}; try { meta = JSON.parse(fs.readFileSync(file.replace(/\.jsonl$/, '.meta.json'), 'utf8')); } catch {}
     let mtime = 0, size = 0; try { const st = fs.statSync(file); mtime = st.mtimeMs; size = st.size; } catch {}
-    out.push({ id: n.slice(6, -6), file, desc: meta.description || 'helper', finished: !!meta.finished, mtime, size });
+    out.push({ id, file, desc: meta.description || 'helper', finished: !!meta.finished, mtime, size });
   }
   return out;
 }

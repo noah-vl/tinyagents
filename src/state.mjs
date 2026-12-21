@@ -57,7 +57,7 @@ export function fallbackState(f, now) {
   }
   if (f.status === 'working') {
     if (f.pendingTool && ASKING_TOOLS.has(f.pendingTool)) return { state: 'needs', since: f.pendingSince, question: f.pendingTool === 'ExitPlanMode' ? 'wants you to approve a plan' : 'asking you something' };
-    if (f.pendingTool && !SLOW_TOOLS.has(f.pendingTool) && now - f.pendingSince > PERMISSION_AFTER) {
+    if (f.pendingTool && !SLOW_TOOLS.has(f.pendingTool) && !f.pendingTool.startsWith('mcp__') && now - f.pendingSince > PERMISSION_AFTER) {
       return { state: 'needs', since: f.pendingSince + PERMISSION_AFTER, question: `may want permission for ${f.pendingTool}` };
     }
     return { state: 'working', since: f.statusSince };

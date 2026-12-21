@@ -61,8 +61,10 @@ Each chat keeps its trade for life, so you learn who's who.
 
 - **It only watches.** tinyagents reads Claude Code's own files and never touches your chats.
 - **The hooks** are a small Claude Code plugin. Per event it writes one short line to
-  `~/.tinyagents/events.jsonl`: the event, the tool's name, and the question when a chat asks
-  you something. Never your prompts or tool output. Claude Code warns that the hook can read
+  `~/.tinyagents/events.jsonl`: the event, which chat (and helper) it came from, the tool's
+  name, an error message if a turn fails, and the question when a chat asks you something.
+  Never your prompts, tool input or output, folders or file paths. The folder is private to
+  you, and the file trims itself past 20 MB. Claude Code warns that the hook can read
   your prompts; it receives them and drops them. Remove it with `tinyagents uninstall-hooks`.
 - **Enter jumps to the chat's tab** in cmux, tmux, Terminal.app, iTerm2, WezTerm and kitty
   (kitty needs `allow_remote_control`; macOS asks once before Terminal.app or iTerm2).

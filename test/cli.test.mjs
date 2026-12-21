@@ -87,3 +87,11 @@ test('update in a git clone says to pull instead', () => {
   assert.equal(r.status, 1);
   assert.match(r.stdout.toString() + r.stderr.toString(), /git pull/);
 });
+
+test('statusline -- runs your own command as given, even with spaces in its path', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'av sp-'));
+  const script = path.join(dir, 'my status.sh');
+  fs.writeFileSync(script, '#!/bin/sh\necho "mine: $1"\n', { mode: 0o755 });
+  const r = spawnSync(process.execPath, [BIN, 'statusline', '--', script, 'a b'], { input: '{}', env: { ...process.env, TINYAGENTS_HOME: dir }, timeout: 10000 });
+  assert.equal(r.stdout.toString().trim(), 'mine: a b');
+});
