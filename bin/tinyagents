@@ -18,7 +18,7 @@ const HELP = `tinyagents: watch your Claude Code chats at work.
   tinyagents install-hooks   install the hooks plugin, for exact "needs you" states
   tinyagents uninstall-hooks remove it again
   tinyagents statusline      a status line that also shows tinyagents your plan's limits
-                             (add -- <your command> to keep your own status line)
+                             (--quiet prints nothing; -- <your command> keeps your own)
 
 Keys: arrows or click to select, enter to open, esc to close the card, + and - to zoom, 0 for auto, g for the graphs, q to quit.`;
 
@@ -48,7 +48,7 @@ else if (args[0] === 'statusline') {
     const r = spawnSync(args.slice(own + 1).join(' '), { input, shell: true, stdio: ['pipe', 'inherit', 'inherit'] });
     process.exit(r.status ?? 0);
   }
-  console.log(statusText(readLimits(HOME_DIR), Date.now()));
+  if (!args.includes('--quiet')) console.log(statusText(readLimits(HOME_DIR), Date.now()));
 }
 else if (!process.stdout.isTTY || !process.stdin.isTTY) {
   console.error('tinyagents draws in a terminal: run it in a terminal tab.');

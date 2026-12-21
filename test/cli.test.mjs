@@ -52,3 +52,13 @@ test('statusline saves the limits Claude Code sends and prints them, or runs you
   const none = spawnSync(process.execPath, [BIN, 'statusline'], { input: '{}', env, timeout: 10000 });
   assert.equal(none.status, 0);
 });
+
+test('statusline --quiet saves the limits but prints nothing', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'av-sq-'));
+  const soon = Math.floor(Date.now() / 1000) + 3600;
+  const input = JSON.stringify({ rate_limits: { five_hour: { used_percentage: 48, resets_at: soon } } });
+  const r = spawnSync(process.execPath, [BIN, 'statusline', '--quiet'], { input, env: { ...process.env, TINYAGENTS_HOME: home }, timeout: 10000 });
+  assert.equal(r.status, 0);
+  assert.equal(r.stdout.toString(), '');
+  assert.ok(fs.existsSync(path.join(home, 'limits.json')));
+});
