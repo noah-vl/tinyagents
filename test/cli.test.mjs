@@ -95,3 +95,11 @@ test('statusline -- runs your own command as given, even with spaces in its path
   const r = spawnSync(process.execPath, [BIN, 'statusline', '--', script, 'a b'], { input: '{}', env: { ...process.env, TINYAGENTS_HOME: dir }, timeout: 10000 });
   assert.equal(r.stdout.toString().trim(), 'mine: a b');
 });
+
+test('a failed update prints its error once', () => {
+  const root = installedCopy(), bin = fs.mkdtempSync(path.join(os.tmpdir(), 'av-npm-'));
+  fs.writeFileSync(path.join(bin, 'npm'), '#!/bin/sh\necho "boom failed" >&2\nexit 1\n', { mode: 0o755 });
+  const r = spawnSync(process.execPath, [path.join(root, 'bin', 'tinyagents'), 'update'], { env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } });
+  assert.equal(r.status, 1);
+  assert.equal((r.stdout.toString() + r.stderr.toString()).split('boom failed').length - 1, 1);
+});

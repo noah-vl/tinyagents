@@ -25,7 +25,7 @@ Keys: arrows or click to select, enter to open, esc to close the card, + and - t
 
 function run(cmd, cmdArgs) {
   console.log(`$ ${cmd} ${cmdArgs.join(' ')}`);
-  try { const out = execFileSync(cmd, cmdArgs, { encoding: 'utf8' }); if (out.trim()) console.log(out.trim()); return true; }
+  try { const out = execFileSync(cmd, cmdArgs, { encoding: 'utf8', stdio: ['inherit', 'pipe', 'pipe'] }); if (out.trim()) console.log(out.trim()); return true; }
   catch (e) { console.error(((e.stdout || '') + (e.stderr || '')).trim() || e.message); return false; }
 }
 const claude = (cmdArgs) => run('claude', cmdArgs);
