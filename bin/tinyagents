@@ -20,7 +20,7 @@ const HELP = `tinyagents: watch your Claude Code chats at work.
   tinyagents statusline      a status line that also shows tinyagents your plan's limits
                              (add -- <your command> to keep your own status line)
 
-Keys: arrows or click to select, esc to close the card, + and - to zoom, 0 for auto, q to quit.`;
+Keys: arrows or click to select, enter to open, esc to close the card, + and - to zoom, 0 for auto, g for the graphs, q to quit.`;
 
 function claude(cmdArgs) {
   console.log('$ claude ' + cmdArgs.join(' '));

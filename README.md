@@ -44,6 +44,7 @@ Then tell me to open a new terminal tab and run `tinyagents`.
 | Enter | jump to that chat's tab |
 | Esc | close the card |
 | + − | bigger or smaller characters |
+| g | hide or show the graphs |
 | q | quit |
 
 Select a chat to see where it stands:
@@ -66,6 +67,10 @@ Each chat keeps its trade for life, so you learn who's who.
 - **Enter jumps to the chat's tab** in cmux, tmux, Terminal.app, iTerm2, WezTerm and kitty
   (kitty needs `allow_remote_control`; macOS asks once before Terminal.app or iTerm2).
   Other terminals come to the front.
+- **Your plan's limits** (5-hour and weekly) show under the usage graph if you let tinyagents
+  see them. Claude Code only hands them to a status line, so set your status line command to
+  `tinyagents statusline` (it prints `5h 48% · week 21%`), or to
+  `tinyagents statusline -- <your command>` to keep your own. Pro, Max and Ultra plans only.
 - **It's light:** about 1% CPU and 60 MB once it has read your history.
 - **No chats open?** Try `tinyagents --demo`, `--trades`, or `--lab` to play with one character.
 
