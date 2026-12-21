@@ -76,3 +76,16 @@ test('a compact cell with three colours keeps the two that change the fewest pix
   assert.doesNotMatch(out, /48;2;226;142;106/, 'orange must not fill the empty pixels as a background');
   assert.match(out, /38;2;44;42;39/, 'the ground stays');
 });
+
+import { drawClawd } from '../src/art.mjs';
+import { SCALES } from '../src/layout.mjs';
+
+test('compact pixels are stretched 4/3 sideways so characters keep their shape', () => {
+  const s = new Screen(); s.setScale(SCALES.small.sx, SCALES.small.sy); s.resize(40, 10);
+  drawClawd(s, 0, 3, {});
+  const row = 3 + 1; // a body row: x 3..14 in the art
+  const xs = []; for (let x = 0; x < s.W; x++) if (s.px[row * s.W + x]) xs.push(x);
+  const body = xs.filter((x) => x >= 4 && x < 20);
+  assert.equal(body.length, 16, `body covers ${body.length} screen pixels`);
+  assert.equal(s.W, 80, 'two screen pixels per column');
+});

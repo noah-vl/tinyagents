@@ -82,12 +82,14 @@ function drawSlot(scr, c, v, s, sel, t, now, opts) {
   const tr = TRADES[c.trade % TRADES.length];
   const vs = v.state;
   const P2C = (x) => Math.round(x / scr.sx), P2R = (y) => Math.floor(y / scr.sy);
-  const scale = scr.sx === 2 ? 'small' : 'big';
+  const scale = scr.sy === 3 ? 'small' : 'big';
   if (!c.anim) c.anim = createAnimator({ seed: c.seed, trade: tr, state: vs, now });
   const f = c.anim.frame(now, vs, tr);
   // compact cells are 3 pixels tall: sit the character a pixel higher so its feet end a cell
   // and the floor (10 pixels down) starts the next; a cell can show only two colours
-  const x = (s.col + 1) * scr.sx, y = (s.row + headRows(scale)) * scr.sy - (scr.sy === 3 ? 1 : 0);
+  // compact: start on a multiple of 3 art pixels, so every character stretches the same way
+  const x = scr.sy === 3 ? Math.round((s.col + 1) * scr.sx / 3) * 3 : s.col + 1;
+  const y = (s.row + headRows(scale)) * scr.sy - (scr.sy === 3 ? 1 : 0);
   const by = bodyTop(y, f);
   const progress = opts.animateProgress ? (t * 0.015 + c.seed / 10) % 1 : (c.totals.out / 40_000) % 1;
   const floor = y + 10;
@@ -119,6 +121,7 @@ function drawSlot(scr, c, v, s, sel, t, now, opts) {
   const per = Math.max(1, Math.floor(tw / 11));
   I.hs.slice(0, per).forEach((h, k) => {
     let mx = (s.col + 2 + k * 11) * scr.sx, my = (r0 + 3) * scr.sy;
+    if (scr.sy === 3) mx = Math.round(mx / 3) * 3; // same stretch pattern for every helper
     const hp = (t * tr.speed * 1.3 + k * 0.4 + c.seed) % 1;
     let working = h.active && (vs === 'working' || vs === 'quiet' || vs === 'needs');
     let bob = working && hp < 0.12, armUp = working && hp < 0.5, fade = 1;

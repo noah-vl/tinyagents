@@ -2,7 +2,7 @@
 // fit in a row, rows are balanced, and the view scrolls by whole rows.
 export const SLOT_MAX = 46, ROW_GAP = 1, HEADER = 2;
 export const slotMin = (scale) => (scale === 'small' ? 31 : 36);
-export const SCALES = { big: { sx: 1, sy: 2 }, small: { sx: 2, sy: 3 } };
+export const SCALES = { big: { sx: 1, sy: 2 }, small: { sx: 1.5, sy: 3 } };
 const HEAD_PX = 6, BODY_PX = 11, MINI_PX = 6, TEXT_LINES = 3;
 
 // rows of the slot: headroom, the 10-pixel character and its ground, three lines of

@@ -33,11 +33,14 @@ export function charWidth(ch) {
 }
 
 export class Screen {
-  // sx × sy pixels per text cell: 1 × 2 with half blocks (big), 2 × 3 with sextants (compact)
+  // sx × sy art pixels per text cell: 1 × 2 with half blocks (big), 1.5 × 3 with sextants
+  // (compact). A sextant cell is 2 screen pixels wide (psx), so compact art is stretched 4/3
+  // sideways: its pixels come out square, as tall as they are wide, like the big ones
   setScale(sx, sy) { if (sx === this.sx && sy === this.sy) return false; this.sx = sx; this.sy = sy; if (this.cols) this.resize(this.cols, this.rows); return true; }
   resize(cols, rows) {
     this.sx = this.sx || 1; this.sy = this.sy || 2;
-    this.cols = cols; this.rows = rows; this.W = cols * this.sx; this.H = rows * this.sy;
+    this.psx = this.sy === 3 ? 2 : this.sx;
+    this.cols = cols; this.rows = rows; this.W = cols * this.psx; this.H = rows * this.sy;
     this.px = new Array(this.W * this.H).fill(null);
     this.tx = new Array(cols * rows).fill(null);
     this.prev = new Array(cols * rows).fill('');
@@ -47,13 +50,15 @@ export class Screen {
   clearCells(r0, r1, c0, c1) {
     for (let r = Math.max(0, r0); r < Math.min(this.rows, r1); r++) for (let c = Math.max(0, c0); c < Math.min(this.cols, c1); c++) {
       this.tx[r * this.cols + c] = null;
-      for (let dy = 0; dy < this.sy; dy++) for (let dx = 0; dx < this.sx; dx++) this.px[(r * this.sy + dy) * this.W + c * this.sx + dx] = null;
+      for (let dy = 0; dy < this.sy; dy++) for (let dx = 0; dx < this.psx; dx++) this.px[(r * this.sy + dy) * this.W + c * this.psx + dx] = null;
     }
   }
   put(x, y, c) {
     x = Math.round(x); y = Math.round(y);
-    if (!c || x < 0 || y < 0 || x >= this.W || y >= this.H) return;
-    this.px[y * this.W + x] = c;
+    if (!c || y < 0 || y >= this.H) return;
+    if (this.psx === this.sx) { if (x >= 0 && x < this.W) this.px[y * this.W + x] = c; return; }
+    const k = this.psx / this.sx, x1 = Math.floor((x + 1) * k);
+    for (let px = Math.max(0, Math.floor(x * k)); px < Math.min(this.W, x1); px++) this.px[y * this.W + px] = c;
   }
   line(x0, y0, x1, y1, c) {
     const n = Math.max(1, Math.round(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))));
@@ -103,7 +108,7 @@ export class Screen {
           continue;
         }
         if (t) { ch = t[0]; f = '38;2;' + rgb(t[1]); bo = t[2] ? '1' : '22'; }
-        else if (this.sx === 2) {
+        else if (this.sy === 3) {
           // sextant: up to six pixels, drawn with the two most common colours
           const cells = [], counts = new Map();
           for (let dy = 0; dy < 3; dy++) for (let dx = 0; dx < 2; dx++) {
