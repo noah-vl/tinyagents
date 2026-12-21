@@ -241,3 +241,32 @@ test('in compact pixels the floor starts a new cell, so feet and floor never sha
   assert.ok(rows.size, 'found the floors');
   for (const r of rows) assert.equal(r % 3, 0, `floor at pixel row ${r} shares a cell with the feet`);
 });
+
+import { cardTitle } from '../src/view.mjs';
+
+test('on a narrow card long details wrap onto a second line instead of being cut', () => {
+  const long = 'briefing a helper: build the trees film in the documentary style';
+  const { c, v, now } = chat('working', { totals: { actions: [{ t: 1, text: long }] } });
+  const lines = cardLines(c, v, 40, now);
+  const i = lines.findIndex((l) => l[0] === 'now');
+  const joined = lines[i][1] + ' ' + lines[i + 1][1];
+  assert.equal(lines[i + 1][0], '', 'the second line has no label');
+  assert.match(joined, /build the trees film/);
+  for (const l of lines) assert.ok([...l[1]].length <= 40 - (l[0] || l[3] ? 9 : 0), `"${l[1]}" fits`);
+});
+
+test('on a narrow card the recap can run to five lines', () => {
+  const recap = "We're testing a semi-realistic 3D documentary style for your fact-reel channel, and the 20-second trees video is the first test. Next, compare it with the paper style.";
+  const { c, v, now } = chat('idle', { totals: { recap } });
+  const r = cardLines(c, v, 40, now).filter((l) => !l[0] && !l[3] && l[1]);
+  assert.ok(r.length >= 4 && r.length <= 5, `${r.length} recap lines`);
+});
+
+test('the card title shows the whole name first, and drops a folder or branch that says nothing', () => {
+  assert.equal(cardTitle('Vertical fun-fact reel animation styles', '/Users/x', 'HEAD', 60, '/Users/x').where, '');
+  assert.equal(cardTitle('Vertical fun-fact reel animation styles', '/Users/x', 'HEAD', 60, '/Users/x').name, 'Vertical fun-fact reel animation styles');
+  const t = cardTitle('Price crawler', '/Users/x/code/crawler', 'main', 60, '/Users/x');
+  assert.equal(t.where, '~/code/crawler · main');
+  const tight = cardTitle('Vertical fun-fact reel animation styles', '/Users/x/code/crawler', 'main', 44, '/Users/x');
+  assert.equal(tight.where, '', 'no room for the folder: the name wins');
+});

@@ -23,10 +23,16 @@ export function tok(n) { return n < 1000 ? String(n) : n < 10_000 ? (n / 1000).t
 const trunc = (s, n) => (n <= 0 ? '' : [...s].length > n ? [...s].slice(0, n - 1).join('') + '…' : s);
 function wrap(s, n, max) {
   const lines = []; let cur = '';
-  for (const w of s.split(/\s+/)) { if ((cur + ' ' + w).trim().length > n) { lines.push(cur); cur = w; } else cur = (cur + ' ' + w).trim(); }
+  for (const w of String(s).split(/\s+/)) {
+    if (!w) continue;
+    if (cur && [...(cur + ' ' + w)].length > n) { lines.push(cur); cur = w; } else cur = cur ? cur + ' ' + w : w;
+  }
   if (cur) lines.push(cur);
-  if (lines.length > max) { lines.length = max; lines[max - 1] = trunc(lines[max - 1] + '…', n); }
-  return lines;
+  const cut = lines.length > max;
+  if (cut) lines.length = max;
+  const out = lines.map((l) => trunc(l, n));
+  if (cut) out[max - 1] = trunc(out[max - 1] + '…', n);
+  return out;
 }
 
 // How full the chat's memory is: against its own compaction point, or the large
@@ -142,10 +148,11 @@ function drawSlot(scr, c, v, s, sel, t, now, opts) {
 
 // ── the card: measured first, so the layout can make room for it ──
 export function cardLines(c, v, inner, now) {
-  const lab = 9, lines = [], t = c.totals;
-  const L = (label, text, colr = T.dim) => lines.push([label, trunc(text, inner - lab), colr]);
-  if (t.recap) { wrap(t.recap, inner, 3).forEach((l) => lines.push(['', l, T.name])); lines.push(['', '', T.dim]); }
-  if ((v.state === 'needs' || v.state === 'stale') && v.question) L('asks', v.question, v.state === 'needs' ? T.needs : T.dim);
+  const lab = 9, lines = [], t = c.totals, narrow = inner < 60;
+  // a detail wraps onto more lines (indented under its text) rather than being cut short
+  const L = (label, text, colr = T.dim, max = 2) => wrap(text, inner - lab, max).forEach((l, k) => lines.push([k ? '' : label, l, colr, k > 0]));
+  if (t.recap) { wrap(t.recap, inner, narrow ? 5 : 3).forEach((l) => lines.push(['', l, T.name])); lines.push(['', '', T.dim]); }
+  if ((v.state === 'needs' || v.state === 'stale') && v.question) L('asks', v.question, v.state === 'needs' ? T.needs : T.dim, 3);
   const acts = [...t.actions].reverse();
   if (v.state === 'working' || v.state === 'quiet') {
     const now0 = v.note || (acts[0] && acts[0].text);
@@ -157,6 +164,14 @@ export function cardLines(c, v, inner, now) {
   if (hs.length || c.done) L('helpers', [...hs.map((h) => `${h.desc} (${ago(now - (h.born || now))})`), c.done ? `${c.done} done` : ''].filter(Boolean).join(' · '));
   L('so far', `running ${ago(now - (c.startedAt || now))} · ${tok(t.out)} tokens · memory ${Math.round(memoryFraction(t) * 100)}% full`, T.faint);
   return lines;
+}
+// the name comes first; the folder and branch show only if they fit beside it and say something
+export function cardTitle(name, cwd, branch, inner, home) {
+  let dir = String(cwd || '');
+  if (home && (dir === home || dir.startsWith(home + '/'))) dir = '~' + dir.slice(home.length);
+  const where = [dir === '~' ? '' : dir, branch === 'HEAD' ? '' : branch || ''].filter(Boolean).join(' · ');
+  const full = trunc(name || 'chat', Math.max(4, inner - 4));
+  return { name: full, where: where && [...full].length + [...where].length + 6 <= inner ? where : '' };
 }
 const cardWidth = (cols, gridW) => Math.max(Math.min(40, cols - 2), Math.min(cols - 4, gridW - 2, 120));
 export function cardHeight(c, now, cols, gridW) {
@@ -170,15 +185,15 @@ function drawCard(scr, c, now, top, gridW, areaW, maxH) {
   const h = lines.length + 2;
   const left = Math.max(0, Math.floor((areaW - w) / 2));
   scr.clearCells(top, top + h, left, left + w);
-  const title = ` ${trunc(c.name, Math.max(10, inner - 30))} `;
-  const where = trunc(` ${(c.cwd || c.totals.cwd || '').replace(os.homedir(), '~')}${c.totals.branch ? ' · ' + c.totals.branch : ''} `, Math.max(0, inner - [...title].length - 2));
+  const tt = cardTitle(c.name, c.cwd || c.totals.cwd, c.totals.branch, inner, os.homedir());
+  const title = ` ${tt.name} `, where = tt.where ? ` ${tt.where} ` : '';
   scr.text(left, top, '╭─' + '─'.repeat(w - 3) + '╮', T.box);
   scr.text(left + 2, top, title, T.name, true);
   scr.text(left + w - 2 - [...where].length, top, where, T.faint);
   lines.forEach(([label, text, colr], i) => {
     scr.text(left, top + 1 + i, '│', T.box); scr.text(left + w - 1, top + 1 + i, '│', T.box);
     scr.text(left + 2, top + 1 + i, label, T.faint);
-    scr.text(left + 2 + (label ? lab : 0), top + 1 + i, text, colr);
+    scr.text(left + 2 + (label || lines[i][3] ? lab : 0), top + 1 + i, text, colr);
   });
   scr.text(left, top + h - 1, '╰' + '─'.repeat(w - 2) + '╯', T.box);
 }
