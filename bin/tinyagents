@@ -17,16 +17,18 @@ const HELP = `tinyagents: watch your Claude Code chats at work.
   tinyagents --lab           one character; switch its state by hand to watch the animations
   tinyagents install-hooks   install the hooks plugin, for exact "needs you" states
   tinyagents uninstall-hooks remove it again
+  tinyagents update          get the newest version, and the newest hooks
   tinyagents statusline      a status line that also shows tinyagents your plan's limits
                              (--quiet prints nothing; -- <your command> keeps your own)
 
 Keys: arrows or click to select, enter to open, esc to close the card, + and - to zoom, 0 for auto, g for the graphs, q to quit.`;
 
-function claude(cmdArgs) {
-  console.log('$ claude ' + cmdArgs.join(' '));
-  try { const out = execFileSync('claude', cmdArgs, { encoding: 'utf8' }); if (out.trim()) console.log(out.trim()); return true; }
+function run(cmd, cmdArgs) {
+  console.log(`$ ${cmd} ${cmdArgs.join(' ')}`);
+  try { const out = execFileSync(cmd, cmdArgs, { encoding: 'utf8' }); if (out.trim()) console.log(out.trim()); return true; }
   catch (e) { console.error(((e.stdout || '') + (e.stderr || '')).trim() || e.message); return false; }
 }
+const claude = (cmdArgs) => run('claude', cmdArgs);
 
 const old = checkNode();
 if (old) { console.error(old); process.exit(1); }
@@ -36,6 +38,15 @@ else if (args[0] === 'install-hooks') {
   const ok = claude(['plugin', 'marketplace', 'add', hookSource(REPO)]) && claude(['plugin', 'install', 'tinyagents@tinyagents']);
   if (ok) console.log('\nDone. Restart your chats, or run /reload-plugins in them, to start sending events.');
   process.exit(ok ? 0 : 1);
+} else if (args[0] === 'update') {
+  const { installKind, PACKAGE } = await import('../src/update.mjs');
+  const kind = installKind(REPO);
+  if (kind === 'clone') { console.log('This is a git clone: run git pull to update it.'); process.exit(1); }
+  if (kind === 'npx') { console.log('npx starts the newest version each time: just run it again.'); process.exit(0); }
+  if (!run('npm', ['install', '-g', `${PACKAGE}@latest`])) process.exit(1);
+  // the hooks plugin comes from GitHub; refresh it too if it's installed
+  const hooks = claude(['plugin', 'marketplace', 'update', 'tinyagents']) && claude(['plugin', 'update', 'tinyagents@tinyagents']);
+  console.log(hooks ? '\nUpdated. Restart tinyagents, and run /reload-plugins in your chats.' : '\nUpdated tinyagents. (The hooks plugin was not updated: is it installed?)');
 } else if (args[0] === 'uninstall-hooks') process.exit(claude(['plugin', 'uninstall', 'tinyagents']) ? 0 : 1);
 else if (args[0] === 'statusline') {
   // Claude Code pipes session JSON in; keep the limits, then print a status line

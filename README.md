@@ -72,6 +72,9 @@ Each chat keeps its trade for life, so you learn who's who.
   `tinyagents statusline --quiet` (shows nothing in your chats), `tinyagents statusline`
   (shows `5h 48% · week 21%`), or `tinyagents statusline -- <your command>` to keep your own.
   Pro, Max and Ultra plans only.
+- **Updates:** once a day it asks npm for the newest version number, and the top right says
+  when there's one. `tinyagents update` gets it (and the newest hooks). Turn the check off with
+  `TINYAGENTS_NO_UPDATE_CHECK=1`.
 - **It's light:** about 1% CPU and 60 MB once it has read your history.
 - **No chats open?** Try `tinyagents --demo`, `--trades`, or `--lab` to play with one character.
 

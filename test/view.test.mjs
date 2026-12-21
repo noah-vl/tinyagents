@@ -204,3 +204,12 @@ test('the usage label always fits whole, at any width', () => {
     assert.ok(row(2).length <= cols - 1, `fits at ${cols}`);
   }
 });
+
+test('an update notice takes the top right; a passing message still wins for its few seconds', () => {
+  const now = 1_000_000, update = '0.1.3 available · run tinyagents update';
+  assert.match(frame({ selected: -1, update }, now), /0\.1\.3 available · run tinyagents update/);
+  assert.doesNotMatch(frame({ selected: -1, update }, now), /q quit/);
+  const f = frame({ selected: 1, update, toast: { text: 'opened Fix the test', ok: true, until: now + 3000 } }, now);
+  assert.match(f, /opened Fix the test/);
+  assert.doesNotMatch(f, /0\.1\.3/);
+});

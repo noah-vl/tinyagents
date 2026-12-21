@@ -14,6 +14,7 @@ import { TRADES } from './trades.mjs';
 import { parseKeys } from './input.mjs';
 import { jumpTo } from './jump.mjs';
 import { hooksTip } from './start.mjs';
+import { checkForUpdate, installKind, updateNotice } from './update.mjs';
 import { fileURLToPath } from 'node:url';
 
 const FPS = 12;
@@ -66,6 +67,13 @@ export function run(argv) {
 
   const ui = { selected: -1, scrollRow: 0, zoom: 'auto', mode, graphs: true };
   let limits = null, limitsAt = 0;
+  // once a day, ask npm whether there's a newer version; the header says so if there is
+  if (mode === 'live') {
+    const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+    let current = '';
+    try { current = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version; } catch {}
+    if (current) checkForUpdate({ dir: HOME_DIR, current }).then((v) => { ui.update = updateNotice(v, installKind(root)); }, () => {});
+  }
   let L = null, lastWheel = 0;
 
   // open the selected chat in its own terminal tab; the result shows in the header

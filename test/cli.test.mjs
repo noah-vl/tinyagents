@@ -62,3 +62,28 @@ test('statusline --quiet saves the limits but prints nothing', () => {
   assert.equal(r.stdout.toString(), '');
   assert.ok(fs.existsSync(path.join(home, 'limits.json')));
 });
+
+function installedCopy() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'av-inst-'));
+  for (const d of ['bin', 'src']) fs.cpSync(path.join(REPO, d), path.join(root, d), { recursive: true });
+  fs.copyFileSync(path.join(REPO, 'package.json'), path.join(root, 'package.json'));
+  return root;
+}
+
+test('update reinstalls the package and refreshes the hooks plugin', () => {
+  const { dir, log } = fakeClaude();
+  fs.writeFileSync(path.join(dir, 'npm'), `#!/bin/sh\necho "npm $@" >> "${log}"\n`, { mode: 0o755 });
+  const root = installedCopy();
+  const r = spawnSync(process.execPath, [path.join(root, 'bin', 'tinyagents'), 'update'], { env: { ...process.env, PATH: `${dir}:${process.env.PATH}` }, timeout: 20000 });
+  assert.equal(r.status, 0, r.stderr.toString());
+  const calls = fs.readFileSync(log, 'utf8');
+  assert.match(calls, /npm install -g @noah-vl\/tinyagents@latest/);
+  assert.match(calls, /plugin marketplace update tinyagents/);
+  assert.match(calls, /plugin update tinyagents@tinyagents/);
+});
+
+test('update in a git clone says to pull instead', () => {
+  const r = spawnSync(process.execPath, [BIN, 'update'], { timeout: 10000 });
+  assert.equal(r.status, 1);
+  assert.match(r.stdout.toString() + r.stderr.toString(), /git pull/);
+});

@@ -268,8 +268,9 @@ export function drawFrame(scr, L, list, ui, now, t) {
   let hx = 2;
   for (const p of parts) hx += scr.text(hx, 0, p.text, p.fg, p.bold);
   const toast = ui.toast && ui.toast.until > now ? ui.toast : null;
-  const hint = toast ? toast.text : lab ? '' : (trades ? '' : ui.selected >= 0 ? 'enter open · esc close · ' : '← → select · ') + '+ − zoom · q quit';
-  const hcol = toast ? (toast.ok ? T.done : T.needs) : T.faint;
+  const keys = lab ? '' : (trades ? '' : ui.selected >= 0 ? 'enter open · esc close · ' : '← → select · ') + '+ − zoom · q quit';
+  const hint = toast ? toast.text : ui.update && !lab && !trades ? ui.update : keys;
+  const hcol = toast ? (toast.ok ? T.done : T.needs) : hint === ui.update ? T.done : T.faint;
   if (scr.cols - hint.length - 2 > hx + 4) scr.text(scr.cols - hint.length - 2, 0, hint, hcol);
   if (ui.footer) ui.footer.forEach((line, k) => scr.text(2, scr.rows - ui.footer.length + k, line, k ? T.faint : T.dim));
   if (!list.length) { const m = emptyMessage(ui.problem); scr.text(Math.max(0, Math.floor((scr.cols - m.length) / 2)), Math.floor(scr.rows / 2), m, T.dim); }
