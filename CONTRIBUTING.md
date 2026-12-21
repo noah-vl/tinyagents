@@ -27,7 +27,7 @@ terminal, then asks that terminal to switch to the tab on that tty.
 |---|---|---|
 | cmux | `cmux tree`, then `focus-panel` | yes |
 | tmux (inside any terminal) | `list-panes`, `switch-client`, `select-pane`, then the client's tab | yes, on Linux |
-| Terminal.app | AppleScript, matching each tab's `tty` | not yet |
+| Terminal.app | AppleScript, matching each tab's `tty` | yes |
 | iTerm2 | AppleScript, matching each session's `tty` | not yet |
 | WezTerm | `wezterm cli list`, then `activate-pane` | not yet |
 | kitty | `kitten @ focus-window --match pid:…` | not yet |
