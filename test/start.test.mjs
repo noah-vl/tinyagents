@@ -48,3 +48,9 @@ test('the hooks tip names the command the user actually has', () => {
   assert.match(hooksTip('/Users/a/.npm/_npx/1f2e/node_modules/@noah-vl/tinyagents'), /npx @noah-vl\/tinyagents install-hooks/);
   assert.match(hooksTip('/usr/local/lib/node_modules/@noah-vl/tinyagents'), /run tinyagents install-hooks/);
 });
+
+test('package.json declares no engines: on old Node, npx would otherwise fall back to an older version instead of showing the Node message', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '..', 'package.json'), 'utf8'));
+  assert.equal(pkg.engines, undefined);
+  assert.equal(pkg.bin.tinyagents, 'bin/tinyagents');
+});
