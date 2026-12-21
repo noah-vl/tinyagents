@@ -46,3 +46,28 @@ export function drawMini(s, x, y, o = {}) {
   s.put(x + 2, y + 4, col); s.put(x + 5, y + 4, col);
   if (o.bob) { s.put(x + 2, y + 3, col); s.put(x + 5, y + 3, col); }
 }
+
+// Hats from the calendar: the head's top row is by, the body spans x+3..x+14.
+export function hatFor(date, state) {
+  const m = date.getMonth() + 1, d = date.getDate(), h = date.getHours();
+  if (m === 12 && d >= 18 && d <= 26) return 'santa';
+  if ((m === 12 && d === 31) || (m === 1 && d === 1)) return 'party';
+  if (m === 10 && d === 31) return 'witch';
+  if (state === 'asleep' && h < 6) return 'nightcap';
+  return null;
+}
+const HATS = {
+  // rows from the top; the last row sits just above the head
+  santa: { at: 3, rows: ['............w', '.........rrr.', '......rrrrr..', '..wwwwwwwwww.'] },
+  party: { at: 7, rows: ['..y..', '..p..', '.uup.', '.ppyy', 'uuppp'] },
+  witch: { at: 3, rows: ['.......dd...', '......ddd...', '.....dPdd...', 'dddddddddddd'] },
+  nightcap: { at: 3, rows: ['...........w', '.......UUUU.', '....UUUUU...', '..uuuuuuuuuu'] },
+};
+export function drawHat(s, x, by, kind, k = 1) {
+  const h = HATS[kind];
+  if (!h) return;
+  h.rows.forEach((row, j) => {
+    const yy = by - h.rows.length + j;
+    for (let i = 0; i < row.length; i++) if (row[i] !== '.') s.put(x + h.at + i, yy, k === 1 ? C[row[i]] : dimc(C[row[i]], k));
+  });
+}

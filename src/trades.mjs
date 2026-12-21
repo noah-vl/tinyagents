@@ -10,11 +10,18 @@ const sparks = (s, x, y, t) => { for (const [dx, dy] of [[0, -2], [2, -3], [3, -
 // draw() adds the props. Handheld tools are only drawn while working.
 export const TRADES = [
   {
-    name: 'mining', speed: 0.8, tiny: 'S', beats: ['wipe'],
+    name: 'mining', speed: 0.8, tiny: 'S', beats: ['wipe'], rare: ['gem'],
     pose: (p) => ({ armR: p < 0.5 ? 'up' : 'mid', bob: p >= 0.5 && p < 0.58 }),
     draw(s, g) {
       const { x, floor, p, t, hand: h } = g;
       s.sprite(['..gGg..', '.gggGg.', 'gGgggGg', 'GgGGgGG'], x + 22, floor - 4);
+      if (g.beat && g.beat.name === 'gem') {
+        // a gem pops out of the rock, and up it goes to the light
+        const u = g.beat.u, gx = u < 0.3 ? x + 25 : h.x + 1, gy = u < 0.3 ? floor - 5 - Math.round(Math.sin(u / 0.3 * Math.PI) * 4) : h.y - 3;
+        s.put(gx, gy, C.c); s.put(gx + 1, gy, C.u); s.put(gx, gy + 1, C.u); s.put(gx + 1, gy + 1, C.U);
+        if (u > 0.3 && (t * 8) % 2 < 1) { s.put(gx - 1, gy - 1, C.Y); s.put(gx + 2, gy - 1, C.Y); s.put(gx + 3, gy + 1, C.Y); }
+        return;
+      }
       if (!g.active) { s.line(x + 19, floor - 1, x + 21, floor - 4, C.b); s.line(x + 20, floor - 5, x + 22, floor - 3, C.S); return; }
       if (p < 0.5) { const ex = h.x + 1, ey = h.y - 5; s.line(h.x, h.y, ex, ey, C.b); s.line(ex - 2, ey + 1, ex + 3, ey - 1, C.S); }
       else {
@@ -78,7 +85,7 @@ export const TRADES = [
     },
   },
   {
-    name: 'gardening', speed: 0.6, tiny: 'u', beats: ['admire'],
+    name: 'gardening', speed: 0.6, tiny: 'u', beats: ['admire'], rare: ['bloom'],
     pose: () => ({ armR: 'mid' }),
     draw(s, g) {
       const { x, floor, t, progress, hand: h } = g;
@@ -87,6 +94,11 @@ export const TRADES = [
       for (let i = 0; i < hgt; i++) s.put(x + 27, floor - 4 - i, C.e);
       for (let i = 1; i < hgt - 1; i += 2) s.put(x + 27 + (i % 4 === 1 ? 1 : -1), floor - 4 - i, C.E);
       if (progress > 0.7) { const fy = floor - 4 - hgt; s.put(x + 27, fy, C.y); s.put(x + 26, fy, C.p); s.put(x + 28, fy, C.p); s.put(x + 27, fy - 1, C.p); }
+      if (g.beat && g.beat.name === 'bloom') {
+        // flowers open along the stem, one after another
+        const n = Math.floor(g.beat.u * 5);
+        for (let k = 0; k < n; k++) { const fy = floor - 5 - k * 2, fx = x + 27 + (k % 2 ? 2 : -2); s.put(fx, fy, C.y); s.put(fx - 1, fy, C.p); s.put(fx + 1, fy, C.p); s.put(fx, fy - 1, C.p); }
+      }
       if (!g.active) return;
       s.rect(h.x + 1, h.y - 1, 4, 3, C.s); s.line(h.x + 5, h.y - 1, h.x + 7, h.y - 3, C.S);
       const tx = h.x + 7, ty = h.y - 3, top = floor - 4 - hgt;
@@ -94,13 +106,23 @@ export const TRADES = [
     },
   },
   {
-    name: 'fishing', speed: 0.15, tiny: 'g', beats: ['catch'],
+    name: 'fishing', speed: 0.15, tiny: 'g', beats: ['catch'], rare: ['boot'],
     pose: () => ({ armR: 'up', look: 1 }),
     draw(s, g) {
       const { x, y, floor, t, hand: h } = g;
       for (let i = x + 21; i <= x + 33; i++) { s.put(i, floor - 2, C.U); s.put(i, floor - 1, C.U); }
       for (let k = 0; k < 3; k++) s.put(x + 21 + Math.floor((t * 1.5 + k * 4.3) % 13), floor - 2, C.u);
       if (!g.active) return;
+      if (g.beat && g.beat.name === 'boot') {
+        // not a fish: an old boot, dripping
+        const u = g.beat.u, tipx = x + 27, tipy = y - 4;
+        s.line(h.x, h.y, tipx, tipy, C.b);
+        const fx = Math.round(x + 30 - Math.min(1, u * 1.6) * 6), fy = Math.round(floor - 4 - Math.min(1, u * 1.6) * 6);
+        s.line(tipx + 1, tipy + 1, fx + 1, fy - 1, C.G);
+        s.sprite(['BB.', 'BB.', 'BBB'], fx, fy);
+        if ((t * 5) % 2 < 1) s.put(fx + 1, fy + 4, C.u);
+        return;
+      }
       if (g.beat && g.beat.name === 'catch') {
         // reel it in: the rod bends up, a fish arcs out of the water to the hand
         const u = g.beat.u, tipx = x + 27, tipy = y - 4;
@@ -139,12 +161,19 @@ export const TRADES = [
     },
   },
   {
-    name: 'cooking', speed: 0.5, tiny: 'g', beats: ['taste'],
+    name: 'cooking', speed: 0.5, tiny: 'g', beats: ['taste'], rare: ['boilover'],
     pose: () => ({ armR: 'mid' }),
     draw(s, g) {
       const { x, floor, t, hand: h } = g;
       s.line(x + 20, floor - 6, x + 29, floor - 6, C.S); s.rect(x + 21, floor - 5, 8, 3, C.G);
       for (let i = 0; i < 4; i++) s.put(x + 22 + i * 2, floor - 2 + ((Math.floor(t * 5) + i) % 2), (Math.floor(t * 4) + i) % 2 ? C.r : C.y);
+      if (g.beat && g.beat.name === 'boilover') {
+        // froth rises over the rim and runs down the sides
+        const u = g.beat.u, hgt = Math.round(Math.sin(Math.min(1, u * 1.3) * Math.PI) * 3);
+        for (let i = 0; i < 8; i++) for (let j = 0; j <= hgt; j++) if ((i + j + Math.floor(t * 6)) % 3) s.put(x + 21 + i, floor - 7 - j, C.w);
+        if (u > 0.35) { s.put(x + 20, floor - 5 + Math.floor((u - 0.35) * 6) % 3, C.w); s.put(x + 29, floor - 4 + Math.floor((u - 0.35) * 5) % 3, C.w); }
+        return;
+      }
       if (!g.active) return;
       if (g.beat && g.beat.name === 'taste') {
         // the spoon comes up to taste
@@ -188,12 +217,17 @@ export const TRADES = [
     },
   },
   {
-    name: 'stargazing', speed: 0.2, tiny: 's', beats: ['point'],
+    name: 'stargazing', speed: 0.2, tiny: 's', beats: ['point'], rare: ['shooting'],
     pose: () => ({ armR: 'mid', look: 1 }),
     draw(s, g) {
       const { x, y, floor, t } = g;
       s.line(x + 24, y + 3, x + 21, floor - 1, C.G); s.line(x + 24, y + 3, x + 27, floor - 1, C.G); s.line(x + 24, y + 3, x + 24, floor - 1, C.G);
       s.line(x + 17, y + 4, x + 28, y - 2, C.s); s.line(x + 18, y + 5, x + 29, y - 1, C.S); s.put(x + 29, y - 2, C.c);
+      if (g.beat && g.beat.name === 'shooting') {
+        // a shooting star streaks across, leaving a short fading tail
+        const u = g.beat.u, hx = Math.round(x + 35 - u * 22), hy = Math.round(y - 8 + u * 5);
+        if (u < 0.9) { s.put(hx, hy, C.Y); for (let k = 1; k <= 4; k++) s.put(hx + k * 2, hy - k, k < 2 ? C.y : C.S); }
+      }
       if (g.beat && g.beat.name === 'point') {
         // the star it points at shines with a little cross
         const sx = x + 31, sy = y - 4, on = g.beat.u > 0.2 && g.beat.u < 0.85;

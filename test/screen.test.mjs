@@ -89,3 +89,28 @@ test('compact pixels are stretched 4/3 sideways so characters keep their shape',
   assert.equal(body.length, 16, `body covers ${body.length} screen pixels`);
   assert.equal(s.W, 80, 'two screen pixels per column');
 });
+
+import { hatFor, drawHat } from '../src/art.mjs';
+
+test('the calendar picks a hat: santa at Christmas, a party hat at New Year, a witch at Halloween, a nightcap after midnight', () => {
+  const d = (s) => new Date(s);
+  assert.equal(hatFor(d('2026-12-24T15:00'), 'working'), 'santa');
+  assert.equal(hatFor(d('2026-12-18T15:00'), 'idle'), 'santa');
+  assert.equal(hatFor(d('2026-12-27T15:00'), 'idle'), null);
+  assert.equal(hatFor(d('2026-12-31T15:00'), 'idle'), 'party');
+  assert.equal(hatFor(d('2027-01-01T10:00'), 'idle'), 'party');
+  assert.equal(hatFor(d('2026-10-31T10:00'), 'idle'), 'witch');
+  assert.equal(hatFor(d('2026-06-03T02:00'), 'asleep'), 'nightcap');
+  assert.equal(hatFor(d('2026-06-03T02:00'), 'working'), null, 'only sleepers wear a nightcap');
+  assert.equal(hatFor(d('2026-06-03T14:00'), 'idle'), null);
+});
+
+test('every hat draws above the head without touching the body', () => {
+  for (const kind of ['santa', 'party', 'witch', 'nightcap']) {
+    const s = new Screen(); s.resize(30, 12);
+    drawHat(s, 4, 10, kind);
+    let n = 0;
+    for (let y = 0; y < s.H; y++) for (let x = 0; x < s.W; x++) if (s.px[y * s.W + x]) { n++; assert.ok(y < 10, `${kind} reaches row ${y}`); }
+    assert.ok(n > 6, `${kind} draws something`);
+  }
+});

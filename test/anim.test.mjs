@@ -245,3 +245,19 @@ test('moving() says when a character needs smooth frames', () => {
   a.frame(10_000, 'working');
   assert.equal(a.motion(), 'work');
 });
+
+test('five trades have a rare moment, and each draws something of its own', () => {
+  const rare = TRADES.filter((t) => t.rare && t.rare.length);
+  assert.deepEqual(rare.map((t) => t.name + ':' + t.rare.join()), ['mining:gem', 'gardening:bloom', 'fishing:boot', 'cooking:boilover', 'stargazing:shooting']);
+  for (const tr of rare) for (const b of tr.rare) {
+    assert.ok(BEATS[b] && BEATS[b].rare, `${b} is a rare beat`);
+    const plain = [], special = [];
+    const rec = (arr) => ({ put: (x, y, c) => arr.push(`${x},${y},${c}`), line() {}, rect() {}, sprite() {}, text() {} });
+    for (const u of [0.3, 0.5, 0.7]) {
+      const g = { x: 10, y: 10, by: 10, floor: 20, p: 0.3, t: 1, progress: 0.5, hand: { x: 27, y: 14 }, active: !!BEATS[b].tool, seed: 1 };
+      tr.draw(rec(plain), { ...g, beat: { name: 'look', u } });
+      tr.draw(rec(special), { ...g, beat: { name: b, u } });
+    }
+    assert.notDeepEqual(special, plain, `${tr.name} draws its ${b}`);
+  }
+});
