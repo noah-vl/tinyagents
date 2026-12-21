@@ -1,7 +1,7 @@
 {
   "name": "tinyagents",
   "description": "Logs short Claude Code events (state changes, tool names, questions) to ~/.tinyagents/events.jsonl for the tinyagents window.",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "author": {
     "name": "tinyagents contributors"
   }
