@@ -226,3 +226,18 @@ test('a very narrow window with a chat selected does not crash', () => {
     assert.doesNotThrow(() => scr.render());
   }
 });
+
+import { T as TT } from '../src/screen.mjs';
+
+test('in compact pixels the floor starts a new cell, so feet and floor never share one', () => {
+  const list = demoChats(false).slice(0, 3), now = Date.now();
+  const scr = new Screen(); scr.resize(60, 55);
+  const L = planLayout({ cols: 60, rows: 55, slots: list.map(() => ({})), selected: -1 });
+  assert.equal(L.scale, 'small');
+  scr.setScale(L.sx, L.sy);
+  drawFrame(scr, L, list, { selected: -1, scrollRow: 0, zoom: 'auto', mode: 'demo' }, now, 0);
+  const g = TT.ground.join(','), rows = new Set();
+  for (let i = 0; i < scr.px.length; i++) if (scr.px[i] && scr.px[i].join(',') === g) rows.add(Math.floor(i / scr.W));
+  assert.ok(rows.size, 'found the floors');
+  for (const r of rows) assert.equal(r % 3, 0, `floor at pixel row ${r} shares a cell with the feet`);
+});

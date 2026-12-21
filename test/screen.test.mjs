@@ -66,3 +66,13 @@ test('wide characters take two cells and keep the rest of the row in place', () 
   const out = s.render();
   assert.doesNotMatch(out, /\uFE0F|\u200D/);
 });
+
+test('a compact cell with three colours keeps the two that change the fewest pixels, and never invents pixels', () => {
+  const s = new Screen(); s.setScale(2, 3); s.resize(1, 1);
+  const O = [226, 142, 106], G = [44, 42, 39];
+  s.put(0, 0, O);              // one foot pixel
+  s.put(0, 1, G); s.put(1, 1, G); // the ground line
+  const out = s.render();
+  assert.doesNotMatch(out, /48;2;226;142;106/, 'orange must not fill the empty pixels as a background');
+  assert.match(out, /38;2;44;42;39/, 'the ground stays');
+});

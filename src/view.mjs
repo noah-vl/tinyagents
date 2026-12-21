@@ -85,7 +85,9 @@ function drawSlot(scr, c, v, s, sel, t, now, opts) {
   const scale = scr.sx === 2 ? 'small' : 'big';
   if (!c.anim) c.anim = createAnimator({ seed: c.seed, trade: tr, state: vs, now });
   const f = c.anim.frame(now, vs, tr);
-  const x = (s.col + 1) * scr.sx, y = (s.row + headRows(scale)) * scr.sy;
+  // compact cells are 3 pixels tall: sit the character a pixel higher so its feet end a cell
+  // and the floor (10 pixels down) starts the next; a cell can show only two colours
+  const x = (s.col + 1) * scr.sx, y = (s.row + headRows(scale)) * scr.sy - (scr.sy === 3 ? 1 : 0);
   const by = bodyTop(y, f);
   const progress = opts.animateProgress ? (t * 0.015 + c.seed / 10) % 1 : (c.totals.out / 40_000) % 1;
   const floor = y + 10;

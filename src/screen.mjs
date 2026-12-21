@@ -111,13 +111,17 @@ export class Screen {
             const k = c ? rgb(c) : '';
             cells.push(k); if (k) counts.set(k, (counts.get(k) || 0) + 1);
           }
-          const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1]).map((e) => e[0]);
+          const empty = cells.filter((k) => !k).length;
+          const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1]);
           if (!ranked.length) ch = ' ';
           else {
-            const fgK = ranked[0], bgK = ranked[1] || '';
-            // most common colour is the foreground; the second fills the rest (empty pixels too)
+            // a cell shows two colours. With a third (two colours plus empty pixels), keep the pair
+            // that changes the fewest pixels, preferring empty on a tie: painting empty pixels in
+            // a colour invents shapes (feet poking through the floor), dropping a pixel does not
+            let fgK = ranked[0][0], bgK = ranked[1] ? ranked[1][0] : '';
+            if (ranked[1] && empty && empty >= ranked[1][1]) bgK = '';
             let pat = 0;
-            cells.forEach((k, n) => { if (bgK ? k === fgK : k) pat |= 1 << n; });
+            cells.forEach((k, n) => { if (k === fgK) pat |= 1 << n; });
             f = '38;2;' + fgK;
             if (bgK) b = '48;2;' + bgK;
             ch = sextant(pat);
