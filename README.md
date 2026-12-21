@@ -93,7 +93,7 @@ A chat keeps the same trade for as long as it's open, so after a while you know 
 - **Updates.** Once a day, tinyagents asks npm for the newest version number and lets you
   know in the top right when there's a new one. Run `tinyagents update` to get it, along with
   the newest hooks. To turn the check off, set `TINYAGENTS_NO_UPDATE_CHECK=1`.
-- **It's light.** Once it has read your history, it uses about 1% CPU and 60 MB of memory.
+- **It's light.** Once it has read your history, it uses about 1 to 3% CPU and 60 MB of memory.
 - **No chats open?** `tinyagents --demo` shows a set of made-up chats, `--trades` shows all
   twelve trades, and `--lab` lets you play with a single character.
 
