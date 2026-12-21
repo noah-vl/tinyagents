@@ -4,6 +4,7 @@ export const SLEEP_AFTER = 10 * 60_000;  // idle this long, then asleep
 export const QUIET_AFTER = 3 * 60_000;   // working with nothing new this long is quiet
 export const PERMISSION_AFTER = 7_000;   // a tool call with no result this long needs you
 export const STALE_AFTER = 24 * 3_600_000;
+export const BUSY_GRACE = 20_000;     // hooks say done but Claude Code says busy this long: working
 
 // tools that are often slow on their own, so a missing result means nothing
 const SLOW_TOOLS = new Set(['Agent', 'Task', 'Bash', 'WebFetch', 'WebSearch', 'Monitor', 'ScheduleWakeup', 'SendMessage']);
@@ -35,7 +36,7 @@ export function applyEvent(hook, ev) {
   } else if (e === 'Stop' || e === 'Interrupt') { state = 'done'; question = ''; note = ''; }
   else if (e === 'StopFailure') { state = 'stopped'; question = ev.error || ''; note = ''; }
   else if (e === 'SessionEnd') state = 'ended';
-  else if (e === 'SessionStart') state = hook.state || 'idle';
+  else if (e === 'SessionStart') state = !hook.state || hook.state === 'ended' ? 'idle' : hook.state;
   return { state, since: state !== hook.state ? ev.t : hook.since, note, question, seen: true };
 }
 
@@ -62,6 +63,10 @@ export function fallbackState(f, now) {
 export function viewState({ hook, fallback, lastAct }, now) {
   const src = hook && hook.seen && hook.state ? hook : fallback || { state: 'idle', since: now };
   let { state, since } = src;
+  // the turn ended but Claude Code still says busy (helpers working in the background)
+  if (src === hook && (state === 'done' || state === 'idle') && fallback && fallback.state === 'working' && now - since > BUSY_GRACE) {
+    state = 'working'; since = hook.since;
+  }
   const extra = { question: src.question || '', note: (hook && hook.seen && hook.note) || '' };
   if (state === 'working') {
     const last = Math.max(lastAct || 0, since);

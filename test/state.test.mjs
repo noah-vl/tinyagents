@@ -124,3 +124,21 @@ test('a blocked background chat with an unreadable job file needs you, with no s
   assert.equal(s.state, 'needs');
   assert.equal(s.since, 0);
 });
+
+test('hooks say done but Claude Code still says busy (helpers in the background): working, after a short grace', () => {
+  const hook = { state: 'done', since: 0, note: '', question: '', seen: true };
+  const fallback = { state: 'working', since: 0 };
+  assert.equal(viewState({ hook, fallback, lastAct: 50_000 }, 60_000).state, 'working');
+  assert.equal(viewState({ hook, fallback, lastAct: 0 }, 5_000).state, 'done');
+  const idle = { ...hook, state: 'idle' };
+  assert.equal(viewState({ hook: idle, fallback, lastAct: 50_000 }, 60_000).state, 'working');
+});
+
+test('a chat resumed after it ended starts idle, not ended', () => {
+  let h = newHookState();
+  h = applyEvent(h, { event: 'SessionEnd', t: 1000 });
+  assert.equal(h.state, 'ended');
+  h = applyEvent(h, { event: 'SessionStart', t: 5000 });
+  assert.equal(h.state, 'idle');
+  assert.equal(h.since, 5000);
+});
