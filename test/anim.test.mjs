@@ -23,10 +23,10 @@ test('a new character starts settled in its state, with no chain', () => {
 
 test('chains follow the states', () => {
   assert.deepEqual(chainFor('working', 'done'), ['cheer', 'lower']);
-  assert.deepEqual(chainFor('idle', 'asleep'), ['yawn', 'sit', 'close']);
+  assert.deepEqual(chainFor('idle', 'asleep'), ['yawn', 'sit', 'nod', 'close']);
   assert.deepEqual(chainFor('asleep', 'working'), ['pop', 'stand']);
   assert.deepEqual(chainFor('idle', 'working'), ['hop']);
-  assert.deepEqual(chainFor('working', 'needs'), ['turn', 'raise']);
+  assert.deepEqual(chainFor('working', 'needs'), ['freeze', 'turn', 'raise']);
   assert.deepEqual(chainFor('asleep', 'needs'), ['pop', 'stand', 'turn', 'raise']);
   assert.deepEqual(chainFor('working', 'stopped'), ['drop', 'slump']);
   assert.deepEqual(chainFor('stopped', 'asleep'), ['close']);
@@ -34,10 +34,10 @@ test('chains follow the states', () => {
   assert.deepEqual(chainFor('idle', 'idle'), []);
 });
 
-test('falling asleep plays yawn, sit, close, then sits breathing with eyes shut', () => {
+test('falling asleep plays yawn, sit, nod, close, then sits with eyes shut', () => {
   const a = createAnimator({ seed: 1, trade: MINING, state: 'idle', now: 0 });
-  assert.deepEqual(clipsBetween(a, 'idle', 'asleep'), ['yawn', 'sit', 'close']);
-  const f = a.frame(len(['yawn', 'sit', 'close']) + 100, 'asleep');
+  assert.deepEqual(clipsBetween(a, 'idle', 'asleep'), ['yawn', 'sit', 'nod', 'close']);
+  const f = a.frame(len(['yawn', 'sit', 'nod', 'close']) + 100, 'asleep');
   assert.equal(f.clip, null);
   assert.equal(f.sit, 2);
   assert.equal(f.eyes, 'shut');
@@ -131,4 +131,117 @@ test('a trade\'s draw survives every point of its beats', () => {
   for (const tr of TRADES) for (const b of tr.beats) for (const u of [0, 0.25, 0.5, 0.75, 0.99]) {
     tr.draw(calls, { x: 10, y: 10, by: 10, floor: 20, p: 0.3, t: 1, progress: 0.5, hand: { x: 27, y: 14 }, active: !!BEATS[b].tool, beat: { name: b, u }, seed: 1 });
   }
+});
+
+// ── round 2: smoother, wider, transitions, easter eggs ──
+
+test('a hop crouches first, lifts, then lands with a squash', () => {
+  const ms = CLIPS.hop.ms, at = (u) => CLIPS.hop.pose(u);
+  assert.equal(at(0.05).sit, 1, 'crouch before the jump');
+  assert.equal(at(0.45).bob, true, 'in the air');
+  assert.equal(at(0.8).sit, 1, 'squash on landing');
+  assert.ok(ms >= 400);
+});
+
+test('needs you freezes mid-stroke, then turns and raises a hand', () => {
+  assert.deepEqual(chainFor('working', 'needs'), ['freeze', 'turn', 'raise']);
+  const a = createAnimator({ seed: 3, trade: MINING, state: 'working', now: 0 });
+  let last; for (let t = 0; t <= 2000; t += 40) last = a.frame(t, 'working');
+  const f = a.frame(2040, 'needs');
+  assert.equal(f.clip, 'freeze');
+  assert.equal(f.armR, last.armR, 'holds the pose it was in');
+});
+
+test('falling asleep nods off before the eyes close', () => {
+  assert.deepEqual(chainFor('idle', 'asleep'), ['yawn', 'sit', 'nod', 'close']);
+  const nods = new Set(); for (let u = 0; u < 1; u += 0.05) nods.add(CLIPS.nod.pose(u).sit);
+  assert.ok(nods.has(2) && nods.has(3), 'the head dips and comes back up');
+});
+
+test('a new chat walks in from the left and fades in; a closed one waves and walks off', () => {
+  assert.deepEqual(chainFor('new', 'working'), ['walkin', 'hop']);
+  assert.deepEqual(chainFor('new', 'idle'), ['walkin']);
+  assert.deepEqual(chainFor('idle', 'leaving'), ['wave', 'walkout']);
+  const a = createAnimator({ seed: 1, trade: MINING, state: 'new', now: 0 });
+  const f0 = a.frame(0, 'idle');
+  assert.equal(f0.clip, 'walkin'); assert.ok(f0.dx < 0); assert.ok(f0.fade < 1);
+  const b = createAnimator({ seed: 1, trade: MINING, state: 'idle', now: 0 });
+  b.frame(0, 'idle');
+  const g = b.frame(10_000, 'leaving');
+  assert.equal(g.clip, 'wave');
+  const gone = b.frame(20_000, 'leaving');
+  assert.equal(gone.fade, 0, 'gone once it has walked off');
+});
+
+test('a resting character can be poked: it jumps, then settles back', () => {
+  const a = createAnimator({ seed: 1, trade: MINING, state: 'idle', now: 0 });
+  a.frame(0, 'idle');
+  a.poke(1000);
+  const f = a.frame(1050, 'idle');
+  assert.equal(f.clip, 'startle'); assert.equal(f.eyes, 'wide');
+  assert.equal(a.frame(5000, 'idle').settled, true);
+  const s = createAnimator({ seed: 1, trade: MINING, state: 'asleep', now: 0 });
+  s.frame(0, 'asleep'); s.poke(1000);
+  assert.equal(s.frame(1050, 'asleep').eyes, 'wide', 'opens its eyes');
+  const back = s.frame(5000, 'asleep');
+  assert.equal(back.eyes, 'shut'); assert.equal(back.sit, 2);
+  const w = createAnimator({ seed: 1, trade: MINING, state: 'working', now: 0 });
+  w.frame(0, 'working'); w.poke(1000);
+  assert.notEqual(w.frame(1050, 'working').clip, 'startle', 'a working character is busy');
+});
+
+test('work speed follows the tempo, and the rhythm never jumps when it changes', () => {
+  const strokes = (tempo) => {
+    const a = createAnimator({ seed: 5, trade: MINING, state: 'working', now: 0 });
+    let n = 0, prev = 0;
+    for (let t = 0; t < 20_000; t += 20) { const f = a.frame(t, 'working', MINING, { tempo }); if (f.beat === null && f.p < prev - 0.5) n++; if (f.beat === null) prev = f.p; }
+    return n;
+  };
+  assert.ok(strokes(1.6) > strokes(0.6) * 1.8, 'a fast chat works faster');
+  const a = createAnimator({ seed: 5, trade: MINING, state: 'working', now: 0 });
+  let prev = null;
+  for (let t = 0; t < 6000; t += 20) {
+    const f = a.frame(t, 'working', MINING, { tempo: t < 3000 ? 0.6 : 1.8 });
+    if (prev && f.beat === null && prev.beat === null) { const d = (f.p - prev.p + 1) % 1; assert.ok(d < 0.2, `p jumped by ${d.toFixed(2)} at ${t}`); }
+    prev = f;
+  }
+});
+
+test('rare moments: each such trade has one, and it turns up only now and then', () => {
+  const GEMMY = { ...MINING, rare: ['gem'] };
+  const a = createAnimator({ seed: 2, trade: GEMMY, state: 'working', now: 0 });
+  const beats = []; let last = null;
+  for (let t = 0; t < 1_800_000; t += 100) { const f = a.frame(t, 'working', GEMMY); if (f.beat && f.beat.name !== last) beats.push(f.beat.name); last = f.beat ? f.beat.name : null; }
+  const gems = beats.filter((b) => b === 'gem').length;
+  assert.ok(gems >= 1 && gems < beats.length * 0.15, `${gems} gems in ${beats.length} beats`);
+  const b = createAnimator({ seed: 2, trade: GEMMY, state: 'working', now: 0 });
+  b.forceRare = true;
+  let seen = false; for (let t = 0; t < 20_000 && !seen; t += 100) { const f = b.frame(t, 'working', GEMMY); seen = !!(f.beat && f.beat.name === 'gem'); }
+  assert.ok(seen, 'the lab can ask for one');
+});
+
+test('a tired chat (memory nearly full) slumps between strokes; a long run sweats', () => {
+  const a = createAnimator({ seed: 4, trade: MINING, state: 'working', now: 0 });
+  const beats = new Set(); let sweat = false;
+  for (let t = 0; t < 300_000; t += 100) { const f = a.frame(t, 'working', MINING, { tired: true, longRun: true }); if (f.beat) beats.add(f.beat.name); sweat ||= !!f.sweat; }
+  assert.ok(beats.has('weary')); assert.ok(sweat);
+  const b = createAnimator({ seed: 4, trade: MINING, state: 'working', now: 0 });
+  for (let t = 0; t < 300_000; t += 100) { const f = b.frame(t, 'working', MINING, {}); assert.ok(!f.sweat && !(f.beat && f.beat.name === 'weary')); }
+});
+
+test('a high five plays over whatever the character is doing, then lets go', () => {
+  const a = createAnimator({ seed: 1, trade: MINING, state: 'working', now: 0 });
+  a.frame(0, 'working'); a.flash('highfive', 1000);
+  assert.equal(a.frame(1100, 'working').armL, 'down');
+  assert.notEqual(a.frame(3000, 'working').armL, 'down');
+});
+
+test('moving() says when a character needs smooth frames', () => {
+  const a = createAnimator({ seed: 1, trade: MINING, state: 'idle', now: 0 });
+  a.frame(0, 'idle');
+  assert.equal(a.motion(), 'still');
+  a.frame(100, 'working');
+  assert.equal(a.motion(), 'fast', 'a transition is playing');
+  a.frame(10_000, 'working');
+  assert.equal(a.motion(), 'work');
 });
