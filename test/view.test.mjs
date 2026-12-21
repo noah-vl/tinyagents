@@ -290,3 +290,65 @@ test('in compact pixels both eyes come out the same width', () => {
   }
   assert.ok(rowsChecked > 0, 'found the eyes');
 });
+
+import { tempoFor, trackPace, millionsCrossed } from '../src/view.mjs';
+
+test('tempo follows how fast a chat writes: slow when thinking, up to nearly twice as fast', () => {
+  assert.equal(tempoFor(0), 0.6);
+  assert.ok(tempoFor(20) > 0.9 && tempoFor(20) < 1.3);
+  assert.equal(tempoFor(10_000), 1.8);
+});
+
+test('the pace is measured over the last half minute of writing', () => {
+  const c = { totals: { out: 1000 } };
+  trackPace(c, 0);
+  c.totals.out = 1000 + 30 * 40; // 40 tokens a second for 30 s
+  for (let t = 2000; t <= 30_000; t += 2000) trackPace(c, t);
+  assert.ok(Math.abs(c.pace.rate - 40) < 12, `rate ${c.pace.rate}`);
+  for (let t = 32_000; t <= 120_000; t += 2000) trackPace(c, t);
+  assert.ok(c.pace.rate < 5, 'falls back once it stops writing');
+});
+
+test('a firework for every million written, but none for millions passed before we started watching', () => {
+  const c = { totals: { out: 2_500_000 } };
+  assert.equal(millionsCrossed(c), false, 'first look: just remembers');
+  c.totals.out = 2_900_000; assert.equal(millionsCrossed(c), false);
+  c.totals.out = 3_000_100; assert.equal(millionsCrossed(c), true);
+  assert.equal(millionsCrossed(c), false, 'once per million');
+});
+
+import { labChat, labKey } from '../src/demo.mjs';
+
+test('the lab can trigger every new moment', () => {
+  const c = labChat();
+  c.anim = { forceRare: false, poke() { this.poked = true; } };
+  labKey(c, 'l'); assert.equal(c.state, 'leaving');
+  labKey(c, 'a'); assert.equal(c.arriveNext, true); assert.equal(c.anim, null); assert.equal(c.state, 'idle');
+  c.anim = { forceRare: false, poke() { this.poked = true; } };
+  labKey(c, 'r'); assert.equal(c.anim.forceRare, true);
+  labKey(c, 'p'); assert.equal(c.anim.poked, true);
+  labKey(c, ']'); labKey(c, ']'); assert.ok(c.lab.tempo > 1.5);
+  labKey(c, '['); labKey(c, '['); labKey(c, '['); labKey(c, '['); assert.ok(c.lab.tempo <= 0.6);
+  labKey(c, '1'); assert.equal(c.lab.longRun, true);
+  labKey(c, '2'); assert.equal(c.lab.tired, true);
+  const before = Math.floor(c.totals.out / 1e6); labKey(c, 'm'); assert.equal(Math.floor(c.totals.out / 1e6), before + 1);
+  const hats = []; for (let i = 0; i < 6; i++) { labKey(c, 'c'); hats.push(c.hat); }
+  assert.deepEqual(hats, ['santa', 'party', 'witch', 'nightcap', null, undefined]);
+});
+
+import { demoTick } from '../src/demo.mjs';
+
+test('demo chats write at their own steady pace, however often they are ticked', () => {
+  const run = (stepMs) => {
+    const list = demoChats(false), w = list.filter((c) => c.state === 'working');
+    const start = w.map((c) => c.totals.out);
+    for (let t = 0; t <= 60_000; t += stepMs) demoTick(list, 1_000_000 + t);
+    return w.map((c, i) => (c.totals.out - start[i]) / 60);
+  };
+  const fast = run(42), slow = run(200);
+  fast.forEach((r, i) => {
+    assert.ok(r > 4 && r < 70, `rate ${r}`);
+    assert.ok(Math.abs(r - slow[i]) < Math.max(6, r * 0.35), `${r} vs ${slow[i]}`);
+  });
+  assert.ok(Math.max(...fast) - Math.min(...fast) > 10, 'chats differ in pace');
+});

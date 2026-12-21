@@ -2,8 +2,8 @@
 import { emptyMessage } from './start.mjs';
 import os from 'node:os';
 import { C, T, dimc } from './screen.mjs';
-import { drawClawd, drawMini, handOf, bodyTop } from './art.mjs';
-import { createAnimator } from './anim.mjs';
+import { drawClawd, drawMini, handOf, bodyTop, drawHat, hatFor } from './art.mjs';
+import { createAnimator, CLIPS } from './anim.mjs';
 import { TRADES } from './trades.mjs';
 import { headRows, SCALES } from './layout.mjs';
 
@@ -60,6 +60,62 @@ export function nextStep(recap) {
 const PHRASE = { working: 'for', quiet: 'for', needs: 'for', idle: 'for', asleep: 'for', stale: 'for', done: 'ago', stopped: 'ago' };
 const MEMORY_WARN = 0.85;
 const HELPER_ARRIVE = 450, HELPER_WAVE = 600, HELPER_LEAVE = 2200;
+const CONFETTI_MS = 1800, FIREWORK_MS = 2400;
+
+// ── pace: work speed follows how fast a chat is writing ──
+// 0 tokens a second → 0.6 (thinking), about 20 → 1.1, 48 and up → 1.8
+export const tempoFor = (rate) => Math.max(0.6, Math.min(1.8, 0.6 + rate / 40));
+// tokens a second over the last half minute, sampled every 2 s
+export function trackPace(c, now) {
+  const P = c.pace || (c.pace = { samples: [], rate: 0, at: -Infinity });
+  if (now - P.at < 2000) return P.rate;
+  P.at = now; P.samples.push([now, c.totals.out]);
+  while (P.samples.length > 2 && now - P.samples[0][0] > 30_000) P.samples.shift();
+  const [t0, o0] = P.samples[0];
+  P.rate = now > t0 ? Math.max(0, (c.totals.out - o0) / ((now - t0) / 1000)) : 0;
+  return P.rate;
+}
+// true once each time the chat passes another million tokens written (not for ones it had already)
+export function millionsCrossed(c) {
+  const m = Math.floor(c.totals.out / 1e6);
+  if (c.millions == null) { c.millions = m; return false; }
+  if (m > c.millions) { c.millions = m; return true; }
+  return false;
+}
+// a screen for one slot: fades everything by k (a character walking in or out) and keeps
+// it inside the slot's columns [x0, x1), so a walker appears from the slot's own edge
+function faded(scr, k, x0, x1) {
+  const f = Object.create(scr), tint = (c) => (k >= 1 ? c : dimc(c, k));
+  f.put = (x, y, c) => { if (c && x >= x0 && x < x1) scr.put(x, y, tint(c)); };
+  if (scr.dot) f.dot = (x, y, c) => { if (c && x >= x0 && x < x1) scr.dot(x, y, tint(c)); };
+  return f;
+}
+const MOTION = { still: 0, work: 1, fast: 2 };
+const moving = (scr, m) => { if (MOTION[m] > MOTION[scr.motion || 'still']) scr.motion = m; };
+const hash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const PARTY = ['y', 'p', 'u', 'e', 'r', 'c'];
+// a burst of confetti from the head, falling back to the ground
+function confetti(s, x, y, floor, e, seed) {
+  const q = e / 100;
+  for (let i = 0; i < 14; i++) {
+    if (e > 1100 && hash(seed + i * 3.1) < (e - 1100) / 700) continue;
+    // up to about 6 pixels above the head, then down to the ground, within the slot
+    const vx = (i - 6.5) * 0.13 + (hash(seed + i) - 0.5) * 0.3, vy = -(1.3 + hash(seed + i * 7) * 0.9);
+    const px = Math.round(x + vx * q), py = Math.round(y + vy * q + 0.2 * q * q);
+    if (py < floor) s.put(px, py, C[PARTY[i % PARTY.length]]);
+  }
+}
+// a rocket goes up, then bursts into a ring of sparks
+function firework(s, x, y, e, seed) {
+  if (e < 500) { s.put(x, Math.round(y + 12 - (e / 500) * 12), C.Y); s.put(x, Math.round(y + 13 - (e / 500) * 12), C.y); return; }
+  const u = (e - 500) / (FIREWORK_MS - 500), r = 1 + u * 6;
+  for (let i = 0; i < 12; i++) {
+    if (u > 0.6 && hash(seed + i) < (u - 0.6) * 2.5) continue;
+    const a = (i / 12) * Math.PI * 2;
+    s.put(Math.round(x + Math.cos(a) * r * 1.3), Math.round(y + Math.sin(a) * r), C[PARTY[(i + Math.floor(seed)) % PARTY.length]]);
+  }
+  if (u < 0.3) s.put(x, y, C.Y);
+}
 
 // what a chat says at a glance: what it is, does it need me, what is it doing
 export function info(c, v, now) {
@@ -89,8 +145,17 @@ function drawSlot(scr, c, v, s, sel, t, now, opts) {
   const vs = v.state;
   const P2C = (x) => Math.round(x / scr.sx), P2R = (y) => Math.floor(y / scr.sy);
   const scale = scr.sy === 3 ? 'small' : 'big';
-  if (!c.anim) c.anim = createAnimator({ seed: c.seed, trade: tr, state: vs, now });
-  const f = c.anim.frame(now, vs, tr);
+  const arrive = (opts.arrive || c.arriveNext) && vs !== 'leaving';
+  if (!c.anim) { c.anim = createAnimator({ seed: c.seed, trade: tr, state: arrive ? 'new' : vs, now }); c.arriveNext = false; }
+  trackPace(c, now);
+  const lab = c.lab || {};
+  const ctx = {
+    tempo: lab.tempo ?? tempoFor(c.pace.rate),
+    tired: lab.tired ?? memoryFraction(c.totals) >= MEMORY_WARN,
+    longRun: lab.longRun ?? (vs === 'working' && now - (v.since || now) > 3600e3),
+  };
+  const f = c.anim.frame(now, vs, tr, ctx);
+  moving(scr, c.anim.motion());
   // compact cells are 3 pixels tall: sit the character a pixel higher so its feet end a cell
   // and the floor (10 pixels down) starts the next; a cell can show only two colours
   // compact art is stretched 4/3: every third column is drawn double. Starting one past a
@@ -102,13 +167,34 @@ function drawSlot(scr, c, v, s, sel, t, now, opts) {
   const progress = opts.animateProgress ? (t * 0.015 + c.seed / 10) % 1 : (c.totals.out / 40_000) % 1;
   const floor = y + 10;
   const dim = vs === 'stale' ? 0.6 : vs === 'stopped' ? 0.85 : vs === 'asleep' && f.settled ? 0.75 : 1;
+  const g = faded(scr, f.fade ?? 1, s.col * scr.sx, (s.col + s.w) * scr.sx);
 
-  scr.line(x + 1, floor, x + Math.min(33, (s.w - 3) * scr.sx), floor, sel ? T.groundSel : T.ground);
-  tr.draw(scr, { x, y, by, floor, p: f.p, t, progress, hand: handOf(x + f.dx, by, f.armR), active: f.toolActive, beat: f.beat, seed: c.seed });
-  drawClawd(scr, x, y, { ...f, dim });
+  g.line(x + 1, floor, x + Math.min(33, (s.w - 3) * scr.sx), floor, sel ? T.groundSel : T.ground);
+  tr.draw(g, { x, y, by, floor, p: f.p, t, progress, hand: handOf(x + f.dx, by, f.armR), active: f.toolActive, beat: f.beat, seed: c.seed });
+  drawClawd(g, x, y, { ...f, dim });
+  const hat = c.hat !== undefined ? c.hat : hatFor(new Date(now), vs);
+  if (hat) drawHat(g, x + f.dx, by, hat, dim);
+  // a bead of sweat runs down from the brow after an hour of work
+  if (f.sweat && f.beat && f.beat.u < 0.9) scr.put(x + f.dx + 15, by + 1 + Math.floor(f.beat.u * 5), C.u);
+  // the finish: confetti from the head
+  if (c.anim.cheerAt != null && now - c.anim.cheerAt < CONFETTI_MS) { confetti(scr, x + f.dx + 9, by - 1, floor, now - c.anim.cheerAt, c.seed); moving(scr, 'fast'); }
+  // every million tokens written: a small firework above
+  if (millionsCrossed(c)) c.fireworkAt = now;
+  if (c.fireworkAt && now - c.fireworkAt < FIREWORK_MS) { firework(scr, x + f.dx + 24, Math.max(1, y - 8), now - c.fireworkAt, c.seed); moving(scr, 'fast'); }
 
-  const headRow = P2R(by) - 1, mid = P2C(x + f.dx + 8);
-  if (vs === 'needs') scr.text(mid, headRow - ((t + c.seed) % 2.6 < 0.22 ? 1 : 0), '!', T.needs, true);
+  const headRow = P2R(by) - 1 - (hat ? Math.ceil(5 / scr.sy) : 0), mid = P2C(x + f.dx + 8);
+  if (vs === 'leaving') {
+    const r0 = s.row + headRows(scale) + Math.ceil(11 / scr.sy);
+    scr.text(s.col + 2, r0, trunc(c.name, s.w - 3), dimc(T.name, 0.5 * (f.fade ?? 1)), true);
+    scr.text(s.col + 2, r0 + 1, 'closed', dimc(T.faint, f.fade ?? 1));
+    return;
+  }
+  if (vs === 'needs') {
+    // the "!" pops up once the character has stopped, with a little bounce, then bobs now and then
+    const e = now - c.anim.since - (c.anim.chain.includes('freeze') ? CLIPS.freeze.ms : 0);
+    const dy = e < 0 ? null : e < 110 ? 2 : e < 240 ? 1 : e < 340 ? 0 : (t + c.seed) % 2.6 < 0.22 ? 1 : 0;
+    if (dy != null) scr.text(mid, headRow - dy, '!', T.needs, true);
+  }
   if ((vs === 'stopped' || vs === 'stale') && f.settled) scr.text(mid, headRow, '!', T.box, true);
   if (vs === 'done') scr.text(mid, headRow, '✓', T.done);
   if (vs === 'quiet') scr.text(P2C(x + 7), headRow, '…', T.dim);
@@ -132,14 +218,20 @@ function drawSlot(scr, c, v, s, sel, t, now, opts) {
     if (scr.sy === 3) mx = Math.round(mx / 3) * 3; // same stretch pattern for every helper
     const hp = (t * tr.speed * 1.3 + k * 0.4 + c.seed) % 1;
     let working = h.active && (vs === 'working' || vs === 'quiet' || vs === 'needs');
+    if (working) moving(scr, 'work');
     let bob = working && hp < 0.12, armUp = working && hp < 0.5, fade = 1;
     // arriving: pops up from below with a little hop at the end
     const born = now - (h.born || 0);
+    if (h.active && born < HELPER_ARRIVE) moving(scr, 'fast');
     if (h.active && born < HELPER_ARRIVE) { const u = born / HELPER_ARRIVE; my += Math.round((1 - u) * 5); bob = u > 0.7; working = false; }
     // leaving: one wave, then walks off to the right and fades
     if (!h.active) {
       const e = now - h.leaving;
-      if (e < HELPER_WAVE) armUp = Math.floor(e / 150) % 2 === 0;
+      if (e < HELPER_LEAVE) moving(scr, 'fast');
+      // now and then a finishing helper high-fives its parent on the way out
+      if (!h.hf) { h.hf = true; h.five = e < 500 && hash(h.leaving / 1000 + c.seed) < 0.5; if (h.five) c.anim.flash('highfive', now); }
+      if (h.five && e < HELPER_WAVE) { armUp = true; bob = e < 300; if (e < 350) { scr.put(mx + 8, my - 1, C.Y); scr.put(x + f.dx + 1, by + 8, C.Y); } }
+      else if (e < HELPER_WAVE) armUp = Math.floor(e / 150) % 2 === 0;
       else { const u = (e - HELPER_WAVE) / (HELPER_LEAVE - HELPER_WAVE); mx += Math.round(u * 14); bob = Math.floor(e / 200) % 2 === 0; fade = Math.max(0, 1 - u); }
     }
     drawMini(scr, mx, my, { bob, armUp, blink: ((t + k) % 4) < 0.12, dim: fade });
@@ -247,11 +339,12 @@ export function drawFrame(scr, L, list, ui, now, t) {
   const { sx, sy } = SCALES[L.scale];
   if (scr.setScale(sx, sy)) scr.full = true;
   scr.clear();
+  scr.motion = 'still';
   const views = list.map((c) => c.view(now));
   const trades = ui.mode === 'trades', lab = ui.mode === 'lab';
   for (const s of L.slots) {
     drawSlot(scr, list[s.i], views[s.i], s, s.i === ui.selected, t, now, {
-      namesOnly: trades, animateProgress: ui.mode !== 'live',
+      namesOnly: trades, animateProgress: ui.mode !== 'live', arrive: !!ui.arrive,
     });
   }
   if (ui.graph) drawGraph(scr, ui.graph, 1);

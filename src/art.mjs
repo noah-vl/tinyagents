@@ -60,7 +60,7 @@ const HATS = {
   // rows from the top; the last row sits just above the head
   santa: { at: 3, rows: ['............w', '.........rrr.', '......rrrrr..', '..wwwwwwwwww.'] },
   party: { at: 7, rows: ['..y..', '..p..', '.uup.', '.ppyy', 'uuppp'] },
-  witch: { at: 3, rows: ['.......dd...', '......ddd...', '.....dPdd...', 'dddddddddddd'] },
+  witch: { at: 3, rows: ['.......PP...', '......PPP...', '.....PyPP...', 'PPPPPPPPPPPP'] },
   nightcap: { at: 3, rows: ['...........w', '.......UUUU.', '....UUUUU...', '..uuuuuuuuuu'] },
 };
 export function drawHat(s, x, by, kind, k = 1) {

@@ -51,19 +51,24 @@ export function demoChats(many = false) {
 }
 
 // A little life for the demo: tokens tick up, actions change, helpers come and go.
-export function demoTick(chats) {
-  const now = Date.now();
+// Made-up writing: each demo chat has its own pace (8 to 58 tokens a second), written in
+// chunks, by the clock rather than per frame, so the frame rate doesn't change it.
+export function demoTick(chats, now = Date.now()) {
   for (const c of chats) {
     if (c.state !== 'working') continue;
-    if (Math.random() < 0.02) {
-      const n = Math.floor(200 + Math.random() * 2000), b = Math.floor(now / BUCKET_MS);
+    const dt = Math.min(1, Math.max(0, (now - (c.tickAt ?? now)) / 1000)); c.tickAt = now;
+    const hx = Math.sin(c.seed * 127.1 + 311.7) * 43758.5453, pace = 8 + (hx - Math.floor(hx)) * 50;
+    c.owed = (c.owed || 0) + pace * dt;
+    if (c.owed >= 150) {
+      const n = Math.floor(c.owed), b = Math.floor(now / BUCKET_MS); c.owed -= n;
       c.totals.out += n; c.totals.hist.set(b, (c.totals.hist.get(b) || 0) + n);
-      c.totals.ctx = Math.min(COMPACT_AT, c.totals.ctx + 400);
+      c.totals.ctx = Math.min(COMPACT_AT, c.totals.ctx + n / 4);
     }
-    if (Math.random() < 0.012) { c.totals.actions.push({ t: now, text: ACTIONS[Math.floor(Math.random() * ACTIONS.length)] }); if (c.totals.actions.length > 8) c.totals.actions.shift(); }
+    const chance = (perSecond) => Math.random() < perSecond * dt;
+    if (chance(0.15)) { c.totals.actions.push({ t: now, text: ACTIONS[Math.floor(Math.random() * ACTIONS.length)] }); if (c.totals.actions.length > 8) c.totals.actions.shift(); }
     const active = [...c.helpers.values()].filter((h) => h.active);
-    if (active.length < 3 && Math.random() < 0.003) { const id = 'h' + now; c.helpers.set(id, { id, desc: ['Review diff', 'Research fonts', 'Fetch product feeds'][Math.floor(Math.random() * 3)], out: 0, born: now, active: true, leaving: 0, actions: [] }); }
-    for (const h of active) { h.out += Math.random() < 0.05 ? 300 : 0; if (now - h.born > 40_000 && Math.random() < 0.002) { h.active = false; h.leaving = now; c.done++; } }
+    if (active.length < 3 && chance(0.036)) { const id = 'h' + now; c.helpers.set(id, { id, desc: ['Review diff', 'Research fonts', 'Fetch product feeds'][Math.floor(Math.random() * 3)], out: 0, born: now, active: true, leaving: 0, actions: [] }); }
+    for (const h of active) { h.out += chance(0.6) ? 300 : 0; if (now - h.born > 40_000 && chance(0.024)) { h.active = false; h.leaving = now; c.done++; } }
   }
 }
 
@@ -92,6 +97,16 @@ export function labKey(c, k, now = Date.now()) {
   if (k === 'T') { c.trade = (c.trade + TRADES.length - 1) % TRADES.length; return true; }
   if (k === 'h') { const id = 'h' + now; c.helpers.set(id, { id, desc: 'helper ' + (c.helpers.size + 1), out: 0, born: now, active: true, leaving: 0, actions: [] }); return true; }
   if (k === 'f') { const h = [...c.helpers.values()].find((x) => x.active); if (h) { h.active = false; h.leaving = now; c.done++; } return true; }
+  const lab = (c.lab ||= {});
+  if (k === 'l') { c.state = 'leaving'; c.since = now; return true; }
+  if (k === 'a') { c.anim = null; c.arriveNext = true; c.state = 'idle'; c.since = now; return true; }
+  if (k === 'r') { if (c.anim) c.anim.forceRare = true; return true; }
+  if (k === 'p') { if (c.anim) c.anim.poke(now); return true; }
+  if (k === '[' || k === ']') { lab.tempo = Math.max(0.6, Math.min(1.8, (lab.tempo ?? 1) + (k === ']' ? 0.4 : -0.4))); return true; }
+  if (k === '1') { lab.longRun = !lab.longRun; return true; }
+  if (k === '2') { lab.tired = !lab.tired; return true; }
+  if (k === 'm') { c.totals.out = (Math.floor(c.totals.out / 1e6) + 1) * 1e6 + 1; return true; }
+  if (k === 'c') { const order = [undefined, 'santa', 'party', 'witch', 'nightcap', null]; c.hat = order[(order.indexOf(c.hat) + 1) % order.length]; return true; }
   return false;
 }
 

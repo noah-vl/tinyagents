@@ -1,4 +1,5 @@
-// The tinyagents window: polls, draws at 12 frames a second, handles keys and the mouse,
+// The tinyagents window: polls, draws (24 frames a second while something transitions, 12 while
+// chats work, 5 when all is still), handles keys and the mouse,
 // and always gives the terminal back as it found it.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,8 +17,10 @@ import { jumpTo } from './jump.mjs';
 import { hooksTip } from './start.mjs';
 import { checkForUpdate, installKind, updateNotice } from './update.mjs';
 import { fileURLToPath } from 'node:url';
+import { Leavers } from './leavers.mjs';
 
-const FPS = 12;
+const FRAME_MS = { fast: 1000 / 24, work: 1000 / 12, still: 200 };
+const ARRIVE_AFTER = 5000; // chats found at startup are simply there; later ones walk in
 const HOOKS_TIP = hooksTip(path.dirname(fileURLToPath(import.meta.url)));
 
 // the hooks write events.jsonl; until it exists, a tip at the bottom says how to set them up
@@ -57,7 +60,10 @@ export function run(argv) {
     store = new ChatStore({ tradesFile: path.join(HOME_DIR, 'trades.json'), legacyTrades });
     startPolling(store);
   }
-  const chats = () => (fixed || store.list()).slice().sort((a, b) => (a.startedAt || 0) - (b.startedAt || 0));
+  const leavers = new Leavers();
+  let shown = [];
+  const sorted = () => (fixed || store.list()).slice().sort((a, b) => (a.startedAt || 0) - (b.startedAt || 0));
+  const chats = () => shown;
 
   const scr = new Screen();
   const size = () => scr.resize(out.columns || 140, out.rows || 45);
@@ -119,19 +125,23 @@ export function run(argv) {
     }
     const hit = L.slots.find((s) => cx >= s.col && cx < s.col + s.w && cy >= s.row && cy < s.row + s.h);
     if (hit && hit.i === ui.selected) return openChat(hit.i);
+    const poked = hit && chats()[hit.i];
+    if (poked && poked.anim) poked.anim.poke(Date.now()); // a resting character jumps when clicked
     ui.selected = hit ? hit.i : -1;
   };
   if (process.stdin.isTTY) {
     process.stdin.setRawMode(true);
     process.stdin.resume();
-    process.stdin.on('data', (b) => { for (const k of parseKeys(b.toString())) onKey(k); });
+    process.stdin.on('data', (b) => { for (const k of parseKeys(b.toString())) onKey(k); nudge(); });
   }
 
   const t0 = performance.now();
-  setInterval(() => {
+  let timer = null;
+  const frame = () => {
     const t = (performance.now() - t0) / 1000, now = Date.now();
-    if (mode === 'demo') demoTick(fixed);
-    const list = chats();
+    if (mode === 'demo') demoTick(fixed, now);
+    shown = mode === 'live' ? leavers.apply(sorted(), now) : sorted();
+    const list = shown;
     if (ui.selected >= list.length) ui.selected = list.length - 1;
     const slots = list.map((c) => {
       const active = [...c.helpers.values()].some((h) => h.active || (h.leaving && now - h.leaving < 1800));
@@ -152,9 +162,14 @@ export function run(argv) {
       cardHeight: sel >= 0 ? (gridW) => cardHeight(list[sel], now, scr.cols, gridW) : null,
     });
     ui.scrollRow = L.scrollRow;
-    drawFrame(scr, L, list, { ...ui, selected: sel, footer, graph, problem: store && store.problem }, now, t);
+    drawFrame(scr, L, list, { ...ui, selected: sel, footer, graph, problem: store && store.problem, arrive: mode === 'live' && now - startedAt > ARRIVE_AFTER }, now, t);
     out.write('\x1b[?2026h' + scr.render() + '\x1b[?2026l');
-  }, 1000 / FPS);
+    // only as many frames as the motion on screen needs
+    timer = setTimeout(frame, FRAME_MS[scr.motion] || FRAME_MS.still);
+  };
+  const startedAt = Date.now();
+  function nudge() { clearTimeout(timer); frame(); }
+  frame();
 }
 
 function labFooter(c) {
@@ -162,6 +177,7 @@ function labFooter(c) {
   return [
     `now: ${c.state} · ${f && f.clip ? 'playing ' + f.clip : 'settled'}${f && f.beat ? ' · beat: ' + f.beat.name : ''} · trade: ${TRADES[c.trade].name}`,
     'w working · q quiet · d done · i idle · s asleep · n needs you · e error · x stale',
-    'h add helper · f finish helper · t / T next / previous trade · + − zoom · Q quit',
+    'h helper · f finish it · a arrive · l leave · p poke · r rare · m million · c hat · [ ] pace · 1 long run · 2 tired',
+    't / T trade · + − zoom · Q quit',
   ];
 }
