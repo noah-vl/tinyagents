@@ -60,6 +60,14 @@ export class Screen {
     const k = this.psx / this.sx, x1 = Math.floor((x + 1) * k);
     for (let px = Math.max(0, Math.floor(x * k)); px < Math.min(this.W, x1); px++) this.px[y * this.W + px] = c;
   }
+  // one pixel that is never stretched: always one screen pixel wide, at the art pixel's centre
+  // (eyes use this, so both come out the same wherever a look moves them)
+  dot(x, y, c) {
+    if (this.psx === this.sx) return this.put(x, y, c);
+    x = Math.round(x); y = Math.round(y);
+    const px = Math.floor((x + 0.5) * this.psx / this.sx);
+    if (c && y >= 0 && y < this.H && px >= 0 && px < this.W) this.px[y * this.W + px] = c;
+  }
   line(x0, y0, x1, y1, c) {
     const n = Math.max(1, Math.round(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))));
     for (let i = 0; i <= n; i++) this.put(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, c);

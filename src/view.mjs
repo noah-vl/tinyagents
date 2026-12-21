@@ -93,8 +93,10 @@ function drawSlot(scr, c, v, s, sel, t, now, opts) {
   const f = c.anim.frame(now, vs, tr);
   // compact cells are 3 pixels tall: sit the character a pixel higher so its feet end a cell
   // and the floor (10 pixels down) starts the next; a cell can show only two colours
-  // compact: start on a multiple of 3 art pixels, so every character stretches the same way
-  const x = scr.sy === 3 ? Math.round((s.col + 1) * scr.sx / 3) * 3 : s.col + 1;
+  // compact art is stretched 4/3: every third column is drawn double. Starting one past a
+  // multiple of 3 puts the doubled columns symmetrically around Clawd's middle (his 18 columns
+  // mirror at 8.5), so both eyes, arms and legs come out the same
+  const x = scr.sy === 3 ? Math.round((s.col + 1) * scr.sx / 3) * 3 + 1 : s.col + 1;
   const y = (s.row + headRows(scale)) * scr.sy - (scr.sy === 3 ? 1 : 0);
   const by = bodyTop(y, f);
   const progress = opts.animateProgress ? (t * 0.015 + c.seed / 10) % 1 : (c.totals.out / 40_000) % 1;

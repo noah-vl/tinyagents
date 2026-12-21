@@ -11,13 +11,15 @@ export function drawClawd(s, x, y, o = {}) {
   const by = bodyTop(y, o);
   for (let j = 0; j < 8; j++) for (let i = 3; i <= 14; i++) s.put(x + i, by + j, col);
   const look = o.look || 0;
+  // eyes are never stretched in compact pixels, so both always match (dot falls back to put)
+  const eye = (ex, ey, c) => (s.dot ? s.dot(ex, ey, c) : s.put(ex, ey, c));
   if (o.eyes === 'shut') { for (const ex of [4, 5, 12, 13]) s.put(x + ex, by + 3, C.k); }
-  else if (o.eyes === 'half') { for (const ex of [5, 12]) s.put(x + ex + look, by + 3, C.k); }
+  else if (o.eyes === 'half') { for (const ex of [5, 12]) eye(x + ex + look, by + 3, C.k); }
   else {
     const e = o.eyes === 'blink' ? dimc(C.O, k) : C.k;
     for (const ex of [5, 12]) {
-      s.put(x + ex + look, by + 2, e); s.put(x + ex + look, by + 3, e);
-      if (o.eyes === 'wide') s.put(x + ex + look, by + 1, e);
+      eye(x + ex + look, by + 2, e); eye(x + ex + look, by + 3, e);
+      if (o.eyes === 'wide') eye(x + ex + look, by + 1, e);
     }
   }
   const arm = (xs, pos) => {

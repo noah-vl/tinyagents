@@ -270,3 +270,23 @@ test('the card title shows the whole name first, and drops a folder or branch th
   const tight = cardTitle('Vertical fun-fact reel animation styles', '/Users/x/code/crawler', 'main', 44, '/Users/x');
   assert.equal(tight.where, '', 'no room for the folder: the name wins');
 });
+
+import { C as CC } from '../src/screen.mjs';
+
+test('in compact pixels both eyes come out the same width', () => {
+  const list = demoChats(false).slice(0, 3), now = Date.now();
+  const scr = new Screen(); scr.resize(60, 55);
+  const L = planLayout({ cols: 60, rows: 55, slots: list.map(() => ({})), selected: -1 });
+  scr.setScale(L.sx, L.sy);
+  drawFrame(scr, L, list, { selected: -1, scrollRow: 0, zoom: 'auto', mode: 'demo' }, now, 0);
+  const k = CC.k.join(','); let rowsChecked = 0;
+  for (let y = 0; y < scr.H; y++) {
+    const runs = []; let n = 0;
+    for (let x = 0; x <= scr.W; x++) {
+      const p = x < scr.W && scr.px[y * scr.W + x];
+      if (p && p.join(',') === k) n++; else if (n) { runs.push(n); n = 0; }
+    }
+    if (runs.length >= 2) { rowsChecked++; assert.ok(runs.every((r) => r === runs[0]), `eye widths ${runs} on pixel row ${y}`); }
+  }
+  assert.ok(rowsChecked > 0, 'found the eyes');
+});
