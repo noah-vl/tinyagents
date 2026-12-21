@@ -21,3 +21,15 @@ test('a chat that comes back is not shown twice', () => {
   L.apply([a, b], 0); L.apply([a], 100);
   assert.deepEqual(L.apply([a, b], 200).map((x) => x.key), ['a', 'b']);
 });
+
+import { reselect } from '../src/leavers.mjs';
+
+test('the selection stays on its chat when an earlier one closes, and clears when its own chat is gone', () => {
+  const a = { key: 'a' }, b = { key: 'b' }, c = { key: 'c' };
+  assert.equal(reselect([a, b, c], [b, c], 2), 1, 'still c');
+  assert.equal(reselect([a, b, c], [a, c], 1), -1, 'b closed: nothing selected, not c');
+  assert.equal(reselect([a, b], [a, b, c], 1), 1);
+  assert.equal(reselect([a, b], [a, b], -1), -1);
+  const ghost = Object.create(b);
+  assert.equal(reselect([a, b], [a, ghost], 1), 1, 'a leaving chat keeps the selection until it has gone');
+});

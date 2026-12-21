@@ -17,7 +17,7 @@ import { jumpTo } from './jump.mjs';
 import { hooksTip } from './start.mjs';
 import { checkForUpdate, installKind, updateNotice } from './update.mjs';
 import { fileURLToPath } from 'node:url';
-import { Leavers } from './leavers.mjs';
+import { Leavers, reselect } from './leavers.mjs';
 
 const FRAME_MS = { fast: 1000 / 24, work: 1000 / 12, still: 200 };
 const HOOKS_TIP = hooksTip(path.dirname(fileURLToPath(import.meta.url)));
@@ -42,6 +42,9 @@ export function run(argv) {
   const quit = () => { restore(); process.exit(0); };
   process.on('exit', restore);
   for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, quit);
+  // a closed tab can surface as a read or write error before the hangup signal arrives
+  process.stdin.on('error', quit);
+  out.on('error', quit);
   process.on('uncaughtException', (e) => {
     restore();
     try { fs.appendFileSync(path.join(HOME_DIR, 'crash.log'), `${new Date().toISOString()} ${(e && e.stack) || e}\n`); } catch {}
@@ -72,12 +75,14 @@ export function run(argv) {
 
   const ui = { selected: -1, scrollRow: 0, zoom: 'auto', mode, graphs: true };
   let limits = null, limitsAt = 0;
-  // once a day, ask npm whether there's a newer version; the header says so if there is
+  // once a day, ask npm whether there's a newer version; the header says so if there is.
+  // The window stays open for days, so look every hour (the answer is kept for a day).
   if (mode === 'live') {
     const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
     let current = '';
     try { current = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version; } catch {}
-    if (current) checkForUpdate({ dir: HOME_DIR, current }).then((v) => { ui.update = updateNotice(v, installKind(root)); }, () => {});
+    const check = () => checkForUpdate({ dir: HOME_DIR, current }).then((v) => { if (v) ui.update = updateNotice(v, installKind(root)); }, () => {});
+    if (current) { check(); setInterval(check, 3_600_000).unref(); }
   }
   let L = null, lastWheel = 0;
 
@@ -140,9 +145,9 @@ export function run(argv) {
     lastFrame = performance.now();
     const t = (lastFrame - t0) / 1000, now = Date.now();
     if (mode === 'demo') demoTick(fixed, now);
-    shown = mode === 'live' ? leavers.apply(sorted(), now) : sorted();
-    const list = shown;
-    if (ui.selected >= list.length) ui.selected = list.length - 1;
+    const list = mode === 'live' ? leavers.apply(sorted(), now) : sorted();
+    ui.selected = reselect(shown, list, ui.selected);
+    shown = list;
     const slots = list.map((c) => {
       const active = [...c.helpers.values()].some((h) => h.active || (h.leaving && now - h.leaving < 1800));
       return { helpers: mode !== 'trades' && active };

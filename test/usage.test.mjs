@@ -45,3 +45,14 @@ test('limitsLine reads as short plain text', () => {
   assert.equal(statusText(L, now), '5h 48% · week 21%');
   assert.equal(statusText(null, now), '');
 });
+
+test('a status line killed halfway leaves nothing that piles up, and the folder is private', () => {
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'av-lim-')), 'home');
+  const input = JSON.stringify({ rate_limits: { five_hour: { used_percentage: 5, resets_at: 9e9 } } });
+  assert.ok(saveLimits(input, dir));
+  assert.equal(fs.statSync(dir).mode & 0o077, 0);
+  // two half-written leftovers from killed runs share one name, and the next save clears it
+  fs.writeFileSync(path.join(dir, 'limits.json.tmp'), '');
+  assert.ok(saveLimits(input, dir));
+  assert.deepEqual(fs.readdirSync(dir), ['limits.json']);
+});

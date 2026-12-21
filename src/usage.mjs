@@ -22,8 +22,9 @@ export function saveLimits(input, dir, now = Date.now()) {
     if (w && Number.isFinite(w.used_percentage) && Number.isFinite(w.resets_at)) keep[k] = { used: w.used_percentage, resetsAt: w.resets_at * 1000 };
   }
   if (!Object.keys(keep).length) return false;
-  fs.mkdirSync(dir, { recursive: true });
-  const file = path.join(dir, 'limits.json'), tmp = `${file}.${process.pid}`;
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  // one shared name: Claude Code may stop a status line halfway, and leftovers must not pile up
+  const file = path.join(dir, 'limits.json'), tmp = `${file}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify({ t: now, ...keep }));
   fs.renameSync(tmp, file);
   return true;

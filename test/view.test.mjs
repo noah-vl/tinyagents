@@ -263,11 +263,11 @@ test('on a narrow card the recap can run to five lines', () => {
 });
 
 test('the card title shows the whole name first, and drops a folder or branch that says nothing', () => {
-  assert.equal(cardTitle('Vertical fun-fact reel animation styles', '/Users/x', 'HEAD', 60, '/Users/x').where, '');
-  assert.equal(cardTitle('Vertical fun-fact reel animation styles', '/Users/x', 'HEAD', 60, '/Users/x').name, 'Vertical fun-fact reel animation styles');
+  assert.equal(cardTitle('Weekly newsletter template and styles!!', '/Users/x', 'HEAD', 60, '/Users/x').where, '');
+  assert.equal(cardTitle('Weekly newsletter template and styles!!', '/Users/x', 'HEAD', 60, '/Users/x').name, 'Weekly newsletter template and styles!!');
   const t = cardTitle('Price crawler', '/Users/x/code/crawler', 'main', 60, '/Users/x');
   assert.equal(t.where, '~/code/crawler · main');
-  const tight = cardTitle('Vertical fun-fact reel animation styles', '/Users/x/code/crawler', 'main', 44, '/Users/x');
+  const tight = cardTitle('Weekly newsletter template and styles!!', '/Users/x/code/crawler', 'main', 44, '/Users/x');
   assert.equal(tight.where, '', 'no room for the folder: the name wins');
 });
 

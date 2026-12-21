@@ -4,6 +4,12 @@
 export const LEAVE_MS = 2400;
 const SETTLE_MS = 5000; // chats found in the first seconds were already there
 
+// Chats are drawn by position, but a selection belongs to a chat: where is it in the new list?
+export function reselect(prev, next, i) {
+  const c = prev[i];
+  return c ? next.findIndex((x) => x === c || (c.key != null && x.key === c.key)) : -1;
+}
+
 export class Leavers {
   constructor(startAt = Date.now()) { this.prev = []; this.gone = new Map(); this.seen = new Set(); this.startAt = startAt; }
   apply(list, now) {
