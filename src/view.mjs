@@ -179,6 +179,47 @@ function drawCard(scr, c, now, top, gridW, areaW, maxH) {
 
 // ── a whole frame ──
 // ui: { selected, mode: 'live' | 'demo' | 'trades' }
+// ───────────────────────── the graphs under the header ─────────────────────────
+
+// rows the graphs take: two for the usage bars, one more for the limits
+export const graphRows = (g) => (!g ? 0 : 2 + (g.limits && g.limits.length ? 1 : 0));
+const EIGHTHS = ' ▁▂▃▄▅▆▇█';
+const span = (min) => (min % 60 ? (min >= 60 ? `${Math.floor(min / 60)}h ${min % 60}m` : `${min}m`) : `${min / 60}h`);
+
+function drawGraph(scr, g, y) {
+  const label = (n, tot) => `${tok(tot)} written in ${span(n * 5)}`;
+  const sum = (n) => (n === g.series.length && g.total != null ? g.total : g.series.slice(-n).reduce((a, v) => a + v, 0));
+  // as many bars as fit beside their label; a shorter window can make the label longer, so check each
+  let n = g.series.length;
+  while (n > 1 && 2 + n + 2 + label(n, sum(n)).length > scr.cols - 1) n--;
+  const shown = g.series.slice(-n), total = sum(n);
+  const max = Math.max(1, ...shown);
+  shown.forEach((v, i) => {
+    const lv = v ? Math.max(1, Math.round((v / max) * 16)) : 0, x = 2 + i;
+    const col = i === n - 1 ? T.name : T.work;
+    if (!lv) { scr.text(x, y + 1, '▁', dimc(T.faint, 0.6)); return; }
+    if (lv > 8) scr.text(x, y, EIGHTHS[lv - 8], col);
+    scr.text(x, y + 1, EIGHTHS[Math.min(8, lv)], col);
+  });
+  scr.text(2 + n + 2, y + 1, label(n, total), T.faint);
+  if (!g.limits || !g.limits.length) return;
+  // the plan's limits: a bar, the percentage, when it resets; narrow windows drop the reset times first
+  const parts = (withReset) => g.limits.map((w) => ({ w, len: w.label.length + 12 + `${w.pct}%`.length + (withReset ? 3 + w.resets.length : 0) }));
+  let ps = parts(true);
+  if (2 + ps.reduce((a, p) => a + p.len + 3, 0) > scr.cols) ps = parts(false);
+  let x = 2;
+  for (const { w, len } of ps) {
+    if (x + len > scr.cols - 1) break;
+    const fill = Math.round(Math.min(100, Math.max(0, w.pct)) / 10), col = w.pct >= 80 ? T.needs : T.work;
+    x += scr.text(x, y + 2, w.label + ' ', T.faint);
+    x += scr.text(x, y + 2, '▰'.repeat(fill), col);
+    x += scr.text(x, y + 2, '▱'.repeat(10 - fill), dimc(T.faint, 0.6));
+    x += scr.text(x, y + 2, ` ${w.pct}%`, w.pct >= 80 ? T.needs : T.dim);
+    if (len > w.label.length + 12 + `${w.pct}%`.length) x += scr.text(x, y + 2, ` · ${w.resets}`, T.faint);
+    x += 3;
+  }
+}
+
 export function drawFrame(scr, L, list, ui, now, t) {
   const { sx, sy } = SCALES[L.scale];
   if (scr.setScale(sx, sy)) scr.full = true;
@@ -190,6 +231,7 @@ export function drawFrame(scr, L, list, ui, now, t) {
       namesOnly: trades, animateProgress: ui.mode !== 'live',
     });
   }
+  if (ui.graph) drawGraph(scr, ui.graph, 1);
   if (L.cardTop != null && ui.selected >= 0) drawCard(scr, list[ui.selected], now, L.cardTop, L.gridW, L.gridCols, L.cardHeight);
   if (L.tooSmall) scr.text(2, Math.floor(scr.rows / 2), trunc(`make the window taller to see your ${list.length} chat${list.length === 1 ? '' : 's'}`, scr.cols - 4), T.dim);
 
@@ -206,7 +248,7 @@ export function drawFrame(scr, L, list, ui, now, t) {
       scr.rect((mx0 + k * 3) * sx, (r0 + r) * sy, 2 * sx, sy === 2 ? 1 : 2, col);
     });
   }
-  if (L.moreAbove) scr.text(scr.cols - 12, 1, `↑ ${L.moreAbove} more`, T.faint);
+  if (L.moreAbove) scr.text(scr.cols - 12, L.top - 1, `↑ ${L.moreAbove} more`, T.faint);
   if (L.moreBelow) scr.text(scr.cols - 12, L.bottom, `↓ ${L.moreBelow} more`, T.faint);
 
   // header

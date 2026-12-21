@@ -7,8 +7,9 @@ import { HOME_DIR, ensureHome } from './paths.mjs';
 import { ChatStore } from './chats.mjs';
 import { startPolling } from './sources.mjs';
 import { planLayout } from './layout.mjs';
-import { drawFrame, cardHeight } from './view.mjs';
-import { demoChats, demoTick, tradeChats, labChat, labKey } from './demo.mjs';
+import { drawFrame, cardHeight, graphRows } from './view.mjs';
+import { usageSeries, readLimits, limitsLine } from './usage.mjs';
+import { demoChats, demoTick, tradeChats, labChat, labKey, demoLimits } from './demo.mjs';
 import { TRADES } from './trades.mjs';
 import { parseKeys } from './input.mjs';
 import { jumpTo } from './jump.mjs';
@@ -63,7 +64,8 @@ export function run(argv) {
   out.on('resize', size);
   out.write('\x1b[?1049h\x1b[?25l\x1b[?1000h\x1b[?1006h\x1b[2J');
 
-  const ui = { selected: -1, scrollRow: 0, zoom: 'auto', mode };
+  const ui = { selected: -1, scrollRow: 0, zoom: 'auto', mode, graphs: true };
+  let limits = null, limitsAt = 0;
   let L = null, lastWheel = 0;
 
   // open the selected chat in its own terminal tab; the result shows in the header
@@ -83,6 +85,7 @@ export function run(argv) {
     if (k === '+' || k === '=') ui.zoom = 'big';
     else if (k === '-' || k === '_') ui.zoom = 'small';
     else if (k === '0') ui.zoom = 'auto';
+    else if (k === 'g' && (mode === 'live' || mode === 'demo')) ui.graphs = !ui.graphs;
     else if (mode === 'trades' || mode === 'lab') return;
     else if (k === '\x1b') ui.selected = -1;
     else if ((k === '\r' || k === '\n' || k === 'o') && ui.selected >= 0) return openChat(ui.selected);
@@ -128,12 +131,20 @@ export function run(argv) {
     });
     const sel = mode === 'trades' ? -1 : ui.selected;
     const footer = mode === 'lab' ? labFooter(list[0]) : mode === 'live' && !hooksSeen() ? [HOOKS_TIP] : null;
+    // the graphs under the header: tokens written in the last 3 hours, and the plan's limits
+    let graph = null;
+    if (ui.graphs && (mode === 'live' || mode === 'demo')) {
+      const series = usageSeries(store ? store.usageHists() : list.map((c) => c.totals.hist), now, 36);
+      if (store && now - limitsAt > 5000) { limitsAt = now; limits = readLimits(HOME_DIR, now); }
+      graph = { series, total: series.reduce((a, v) => a + v, 0), limits: limitsLine(store ? limits : demoLimits(now), now) };
+    }
     L = planLayout({
+      top: 2 + graphRows(graph),
       cols: scr.cols, rows: scr.rows - (footer && mode !== 'lab' ? footer.length : 0), slots, selected: sel, scrollRow: ui.scrollRow, zoom: ui.zoom,
       cardHeight: sel >= 0 ? (gridW) => cardHeight(list[sel], now, scr.cols, gridW) : null,
     });
     ui.scrollRow = L.scrollRow;
-    drawFrame(scr, L, list, { ...ui, selected: sel, footer, problem: store && store.problem }, now, t);
+    drawFrame(scr, L, list, { ...ui, selected: sel, footer, graph, problem: store && store.problem }, now, t);
     out.write('\x1b[?2026h' + scr.render() + '\x1b[?2026l');
   }, 1000 / FPS);
 }

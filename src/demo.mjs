@@ -1,5 +1,5 @@
 // Made-up chats for --demo (one in every state) and --trades (all twelve trades).
-import { newTotals } from './transcript.mjs';
+import { newTotals, BUCKET_MS } from './transcript.mjs';
 import { TRADES } from './trades.mjs';
 import { COMPACT_AT } from './view.mjs';
 
@@ -32,6 +32,12 @@ export function demoChats(many = false) {
       lastAct: state === 'quiet' ? now - mins * MIN : now,
     });
     t.turnMs = t.turns * (40_000 + i * 15_000);
+    // three hours of made-up history for the usage graph: a few busy stretches
+    const last = Math.floor(now / BUCKET_MS);
+    for (let k = 0; k < 36; k++) {
+      const busy = Math.sin((k + i * 4) / 5.5) > 0.1, r = Math.abs(Math.sin(k * 12.9898 + i * 78.233) * 43758.5453) % 1;
+      if (busy && r > 0.25) t.hist.set(last - 35 + k, Math.round(r * r * (3000 + i * 900)));
+    }
     const c = {
       key: `demo-${rep}-${i}`, name: rep ? `${name} ${rep + 1}` : name, trade: (trade + rep * 5) % TRADES.length, seed: i * 1.7 + rep * 0.9 + 0.3,
       totals: t, helpers: new Map(), done, startedAt: now - (400 - i * 20 - rep * 200) * MIN, cwd: CWDS[i],
@@ -49,7 +55,11 @@ export function demoTick(chats) {
   const now = Date.now();
   for (const c of chats) {
     if (c.state !== 'working') continue;
-    if (Math.random() < 0.02) { c.totals.out += Math.floor(200 + Math.random() * 2000); c.totals.ctx = Math.min(COMPACT_AT, c.totals.ctx + 400); }
+    if (Math.random() < 0.02) {
+      const n = Math.floor(200 + Math.random() * 2000), b = Math.floor(now / BUCKET_MS);
+      c.totals.out += n; c.totals.hist.set(b, (c.totals.hist.get(b) || 0) + n);
+      c.totals.ctx = Math.min(COMPACT_AT, c.totals.ctx + 400);
+    }
     if (Math.random() < 0.012) { c.totals.actions.push({ t: now, text: ACTIONS[Math.floor(Math.random() * ACTIONS.length)] }); if (c.totals.actions.length > 8) c.totals.actions.shift(); }
     const active = [...c.helpers.values()].filter((h) => h.active);
     if (active.length < 3 && Math.random() < 0.003) { const id = 'h' + now; c.helpers.set(id, { id, desc: ['Review diff', 'Research fonts', 'Fetch product feeds'][Math.floor(Math.random() * 3)], out: 0, born: now, active: true, leaving: 0, actions: [] }); }
@@ -84,3 +94,6 @@ export function labKey(c, k, now = Date.now()) {
   if (k === 'f') { const h = [...c.helpers.values()].find((x) => x.active); if (h) { h.active = false; h.leaving = now; c.done++; } return true; }
   return false;
 }
+
+// made-up plan limits for the demo
+export const demoLimits = (now) => ({ five_hour: { used: 48, resetsAt: now + 130 * 60_000 }, seven_day: { used: 21, resetsAt: now + 3 * 86_400_000 } });

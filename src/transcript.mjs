@@ -7,9 +7,13 @@ export function newTotals() {
   return {
     out: 0, ctx: 0, compactAt: 0, compactions: 0, turns: 0, turnMs: 0,
     recap: '', model: '', branch: '', cwd: '', actions: [], lastAct: 0,
-    pending: null, ids: new Set(),
+    pending: null, ids: new Set(), hist: new Map(),
   };
 }
+
+// tokens written per 5 minutes, keyed by bucket number (time / BUCKET_MS), for the usage graph
+export const BUCKET_MS = 5 * 60_000;
+const HIST_KEEP = 24 * 12; // a day of buckets
 
 const lowerFirst = (s) => (s ? s[0].toLowerCase() + s.slice(1) : s);
 const base = (f) => (f ? path.basename(String(f)) : '');
@@ -47,18 +51,24 @@ export function idKey(str) {
 }
 const cleanRecap = (s) => String(s || '').replace(/\s*\(turn off recaps[^)]*\)\s*$/, '').trim();
 
-function countOut(t, h, id, out) {
+function countOut(t, h, id, out, ts) {
   const key = idKey(id);
   if (t.ids.has(key)) return;
   t.ids.add(key); t.out += out;
   if (h) h.out += out;
+  if (ts && out) {
+    const b = Math.floor(ts / BUCKET_MS);
+    t.hist.set(b, (t.hist.get(b) || 0) + out);
+    if (t.hist.size > HIST_KEEP + 12) { const cut = Math.max(...t.hist.keys()) - HIST_KEEP; for (const k of t.hist.keys()) if (k < cut) t.hist.delete(k); }
+  }
 }
 
 // totals only, without parsing every line
 function scanLine(l, t, h) {
   if (l.includes('"type":"assistant"')) {
     const id = /"id":"(msg_[^"]+)"/.exec(l), o = /"usage":\{[^}]*?"output_tokens":(\d+)/.exec(l);
-    if (id && o) countOut(t, h, id[1], +o[1]);
+    const ts = /"timestamp":"([^"]+)"/.exec(l);
+    if (id && o) countOut(t, h, id[1], +o[1], ts ? Date.parse(ts[1]) : 0);
   } else if (h) return;
   else if (l.includes('"subtype":"compact_boundary"')) { t.compactions++; const m = /"preTokens":(\d+)/.exec(l); if (m) t.compactAt = +m[1]; }
   else if (l.includes('"subtype":"turn_duration"')) { t.turns++; const m = /"durationMs":(\d+)/.exec(l); if (m) t.turnMs += +m[1]; }
@@ -87,7 +97,7 @@ function ingest(t, d, count, h) {
   if (m.usage && m.id) {
     const u = m.usage;
     if (!h) t.ctx = (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0);
-    if (count) countOut(t, h, m.id, u.output_tokens || 0);
+    if (count) countOut(t, h, m.id, u.output_tokens || 0, ts);
   }
   for (const c of m.content || []) {
     if (c?.type !== 'tool_use') continue;

@@ -81,7 +81,13 @@ export class ChatStore {
       c.status = status;
       c.blocked = c.kind === 'background' && raw === 'blocked';
     }
-    for (const key of [...this.chats.keys()]) if (!live.has(key)) this.chats.delete(key);
+    for (const key of [...this.chats.keys()]) {
+      if (live.has(key)) continue;
+      const h = this.chats.get(key).totals.hist;
+      if (h.size) (this.goneHists ||= []).push(h);
+      if (this.goneHists && this.goneHists.length > 50) this.goneHists.shift();
+      this.chats.delete(key);
+    }
     this.bySession = new Map(this.list().map((c) => [c.sessionId, c]));
     const retry = this.pending;
     this.pending = [];
@@ -91,6 +97,9 @@ export class ChatStore {
       else if (p.tries < 2) this.pending.push({ ev: p.ev, tries: p.tries + 1 });
     }
   }
+
+  // every chat's tokens-per-5-minutes, including chats closed while tinyagents ran
+  usageHists() { return [...this.list().map((c) => c.totals.hist), ...(this.goneHists || [])]; }
 
   applyEvents(events) {
     for (const ev of events) {

@@ -112,3 +112,12 @@ test('after /clear, old helpers finish and memory starts empty', () => {
   assert.equal(c.totals.ctx, 0);
   assert.equal(c.totals.compactAt, 0);
 });
+
+test('a closed chat keeps its usage bars in the graph', () => {
+  const s = new ChatStore({ tradesFile: path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'av-u-')), 't.json') });
+  s.updateList([{ sessionId: 'a', pid: 1, name: 'A', kind: 'interactive', status: 'idle' }], 1000);
+  s.list()[0].totals.hist.set(7, 100);
+  s.updateList([], 2000);
+  assert.equal(s.list().length, 0);
+  assert.deepEqual(s.usageHists().map((h) => h.get(7)), [100]);
+});

@@ -37,3 +37,18 @@ test('uninstall-hooks removes the plugin', () => {
   assert.equal(r.status, 0);
   assert.deepEqual(fs.readFileSync(log, 'utf8').trim().split('\n'), ['plugin uninstall tinyagents']);
 });
+
+test('statusline saves the limits Claude Code sends and prints them, or runs your own status line instead', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'av-sl-'));
+  const soon = Math.floor(Date.now() / 1000) + 3600;
+  const input = JSON.stringify({ cwd: '/x', rate_limits: { five_hour: { used_percentage: 48, resets_at: soon }, seven_day: { used_percentage: 21.4, resets_at: soon + 86400 } } });
+  const env = { ...process.env, TINYAGENTS_HOME: home };
+  const r = spawnSync(process.execPath, [BIN, 'statusline'], { input, env, timeout: 10000 });
+  assert.equal(r.status, 0);
+  assert.equal(r.stdout.toString().trim(), '5h 48% · week 21%');
+  assert.ok(fs.existsSync(path.join(home, 'limits.json')));
+  const own = spawnSync(process.execPath, [BIN, 'statusline', '--', 'cat'], { input, env, timeout: 10000 });
+  assert.equal(own.stdout.toString(), input, 'your own command gets the same input and its output is printed as is');
+  const none = spawnSync(process.execPath, [BIN, 'statusline'], { input: '{}', env, timeout: 10000 });
+  assert.equal(none.status, 0);
+});

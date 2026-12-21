@@ -140,3 +140,19 @@ test('totalsOnly counts a finished helper without reading its recent steps', () 
   assert.equal(t.out, 60);
   assert.equal(h.actions.length, 0);
 });
+
+import { BUCKET_MS } from '../src/transcript.mjs';
+
+test('tokens written land in 5-minute buckets by message time, from the first scan and from new lines', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'av-h-')), f = path.join(dir, 's.jsonl');
+  const at = (id, out, ts) => line({ type: 'assistant', timestamp: ts, message: { id, usage: { output_tokens: out }, content: [] } });
+  fs.writeFileSync(f, at('msg_a', 10, '2026-12-18T10:01:00Z') + at('msg_b', 20, '2026-12-18T10:04:00Z') + at('msg_a', 10, '2026-12-18T10:06:00Z') + at('msg_c', 5, '2026-12-18T10:06:00Z'));
+  const t = newTotals(), tail = openTranscript(f, t, null, { chunk: 64 });
+  const b = (iso) => Math.floor(Date.parse(iso) / BUCKET_MS);
+  assert.equal(BUCKET_MS, 5 * 60_000);
+  assert.equal(t.hist.get(b('2026-12-18T10:00:00Z')), 30);
+  assert.equal(t.hist.get(b('2026-12-18T10:05:00Z')), 5);
+  fs.appendFileSync(f, at('msg_d', 7, '2026-12-18T10:07:00Z'));
+  readNew(tail, t);
+  assert.equal(t.hist.get(b('2026-12-18T10:05:00Z')), 12);
+});

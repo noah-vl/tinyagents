@@ -159,3 +159,48 @@ test('an unknown start time shows the state alone, never "for 20806d"', () => {
   const { c, v, now } = chat('needs', { view: { since: 0 } });
   assert.equal(info(c, v, now).stateText, 'needs you');
 });
+
+import { graphRows } from '../src/view.mjs';
+
+function rowsWith(ui, cols = 60) {
+  const scr = new Screen(); scr.resize(cols, 55);
+  const list = demoChats(false).slice(0, 3);
+  const slots = list.map(() => ({ helpers: false }));
+  const L = planLayout({ cols, rows: 55, slots, cardHeight: null, selected: -1, top: 1 + graphRows(ui.graph) + 1 });
+  scr.setScale(L.sx, L.sy);
+  drawFrame(scr, L, list, { selected: -1, scrollRow: 0, zoom: 'auto', mode: 'demo', ...ui }, Date.now(), 0);
+  const row = (r) => scr.tx.slice(r * cols, (r + 1) * cols).map((c) => (c ? c[0] : ' ')).join('').trimEnd();
+  return { L, row };
+}
+
+test('the usage graph sits under the header: bars, then the total and its window', () => {
+  const series = Array.from({ length: 36 }, (_, i) => (i % 6) * 1000);
+  const { L, row } = rowsWith({ graph: { series, total: 1_200_000, limits: [] } });
+  assert.equal(graphRows({ series, limits: [] }), 2);
+  assert.match(row(1) + row(2), /[▁▂▃▄▅▆▇█]/);
+  assert.match(row(2), /1\.2M written in 3h/);
+  assert.ok(L.slots[0].row >= 4, 'characters start below the graph');
+});
+
+test('the limits line shows each window with a bar, its percentage and when it resets', () => {
+  const g = { series: new Array(36).fill(0), total: 0, limits: [{ label: '5h', pct: 48, resets: '2h 10m' }, { label: 'week', pct: 21, resets: '3d' }] };
+  assert.equal(graphRows(g), 3);
+  const { row } = rowsWith({ graph: g }, 80);
+  assert.match(row(3), /5h ▰+▱+ 48% · 2h 10m/);
+  assert.match(row(3), /week ▰+▱+ 21% · 3d/);
+});
+
+test('no graph (hidden with g, or the trades view) keeps the old layout', () => {
+  assert.equal(graphRows(null), 0);
+  const { L } = rowsWith({ graph: null });
+  assert.equal(L.slots[0].row, planLayout({ cols: 60, rows: 55, slots: [{}, {}, {}], selected: -1 }).slots[0].row);
+});
+
+test('the usage label always fits whole, at any width', () => {
+  const series = Array.from({ length: 36 }, (_, i) => 1000 + i * 37);
+  for (const cols of [40, 50, 56, 60, 70, 146]) {
+    const { row } = rowsWith({ graph: { series, total: null, limits: [] } }, cols);
+    assert.match(row(2), /written in (\d+h( \d+m)?|\d+m)$/, `at ${cols}: "${row(2)}"`);
+    assert.ok(row(2).length <= cols - 1, `fits at ${cols}`);
+  }
+});

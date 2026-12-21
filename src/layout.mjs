@@ -25,10 +25,10 @@ function grid(n, cols, scale, slots, strip) {
   return { perRow, slotW, heights };
 }
 
-export function planLayout({ cols, rows, slots, cardHeight, selected, scrollRow = 0, zoom = 'auto' }) {
+export function planLayout({ cols, rows, slots, cardHeight, selected, scrollRow = 0, zoom = 'auto', top: topRows = HEADER }) {
   const n = slots.length;
   const want = Math.min(3, Math.max(1, n));
-  const top = HEADER, bottom = rows - 1, avail = bottom - top;
+  const top = topRows, bottom = rows - 1, avail = bottom - top;
   const tallest = (sc) => Math.max(0, ...slots.map((s) => slotHeight(sc, s)));
   // a strip down the side of the screen (taller than wide, too narrow for 3 big
   // characters) stacks one chat per row instead of squeezing columns
