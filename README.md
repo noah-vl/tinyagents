@@ -4,7 +4,7 @@
 
 **Your Claude Code chats, working away as tiny characters in your terminal.**
 
-<img src="https://raw.githubusercontent.com/noah-vl/tinyagents/main/media/hero.gif" width="928" alt="Six little orange characters at work in a terminal: one waters a plant, one paints, one raises its hand because its chat needs you">
+<img src="https://raw.githubusercontent.com/noah-vl/tinyagents/main/media/hero.gif" width="100%" alt="Six little orange characters at work in a terminal: one waters a plant, one paints, one raises its hand because its chat needs you">
 
 </div>
 
@@ -16,7 +16,7 @@ helpers (subagents) the chat sends out work right beside it.
 Keep it open in a narrow tab or split next to your chats, and you can tell at a glance what's
 busy, what's finished and what's waiting on you.
 
-<img src="https://raw.githubusercontent.com/noah-vl/tinyagents/main/media/workbench.gif" width="928" alt="tinyagents as a narrow strip on the left of a terminal window, with a Claude Code chat on the right">
+<img src="https://raw.githubusercontent.com/noah-vl/tinyagents/main/media/workbench.gif" width="100%" alt="tinyagents as a narrow strip on the left of a terminal window, with a Claude Code chat on the right">
 
 ## Install
 
@@ -53,7 +53,7 @@ Click a chat, or pick one with the arrow keys, to open its card. It tells you wh
 stands, what it's doing right now, which helpers are out working, and how much it has written.
 Press Enter to jump straight to that chat's tab.
 
-<img src="https://raw.githubusercontent.com/noah-vl/tinyagents/main/media/card.png" width="928" alt="A selected chat with its card open: a recap, what it's doing now, its helpers and its token count">
+<img src="https://raw.githubusercontent.com/noah-vl/tinyagents/main/media/card.png" width="100%" alt="A selected chat with its card open: a recap, what it's doing now, its helpers and its token count">
 
 | Key | |
 |---|---|
@@ -68,7 +68,7 @@ Press Enter to jump straight to that chat's tab.
 
 A chat keeps the same trade for as long as it's open, so after a while you know who's who.
 
-<img src="https://raw.githubusercontent.com/noah-vl/tinyagents/main/media/trades.gif" width="928" alt="Twelve characters mining, painting, typing, reading, juggling, gardening, fishing, smithing, cooking, knitting, sweeping and stargazing">
+<img src="https://raw.githubusercontent.com/noah-vl/tinyagents/main/media/trades.gif" width="100%" alt="Twelve characters mining, painting, typing, reading, juggling, gardening, fishing, smithing, cooking, knitting, sweeping and stargazing">
 
 ## Good to know
 
