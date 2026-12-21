@@ -9,7 +9,7 @@
       "name": "tinyagents",
       "source": "./plugin",
       "description": "Logs short Claude Code events for the tinyagents window.",
-      "version": "0.1.6"
+      "version": "0.1.7"
     }
   ]
 }
