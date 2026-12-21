@@ -116,7 +116,7 @@ function drawSlot(scr, c, v, s, sel, t, now, opts) {
   // helpers: small characters only, their tasks are in the card
   const per = Math.max(1, Math.floor(tw / 11));
   I.hs.slice(0, per).forEach((h, k) => {
-    let mx = (s.col + 2 + k * 11) * scr.sx, my = (r0 + 4) * scr.sy;
+    let mx = (s.col + 2 + k * 11) * scr.sx, my = (r0 + 3) * scr.sy;
     const hp = (t * tr.speed * 1.3 + k * 0.4 + c.seed) % 1;
     let working = h.active && (vs === 'working' || vs === 'quiet' || vs === 'needs');
     let bob = working && hp < 0.12, armUp = working && hp < 0.5, fade = 1;
@@ -227,7 +227,7 @@ export function drawFrame(scr, L, list, ui, now, t) {
   for (const p of parts) hx += scr.text(hx, 0, p.text, p.fg, p.bold);
   const toast = ui.toast && ui.toast.until > now ? ui.toast : null;
   const hint = toast ? toast.text : lab ? '' : (trades ? '' : ui.selected >= 0 ? 'enter open · esc close · ' : '← → select · ') + '+ − zoom · q quit';
-  const hcol = toast ? (toast.ok ? T.done : T.needs) : T.box;
+  const hcol = toast ? (toast.ok ? T.done : T.needs) : T.faint;
   if (scr.cols - hint.length - 2 > hx + 4) scr.text(scr.cols - hint.length - 2, 0, hint, hcol);
   if (ui.footer) ui.footer.forEach((line, k) => scr.text(2, scr.rows - ui.footer.length + k, line, k ? T.faint : T.dim));
   if (!list.length) { const m = emptyMessage(ui.problem); scr.text(Math.max(0, Math.floor((scr.cols - m.length) / 2)), Math.floor(scr.rows / 2), m, T.dim); }

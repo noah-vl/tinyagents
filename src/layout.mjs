@@ -10,7 +10,7 @@ const HEAD_PX = 6, BODY_PX = 11, MINI_PX = 6, TEXT_LINES = 3;
 export function slotHeight(scale, s) {
   const sy = SCALES[scale].sy;
   let h = Math.ceil(HEAD_PX / sy) + Math.ceil(BODY_PX / sy) + TEXT_LINES;
-  if (s.helpers) h += Math.ceil(MINI_PX / sy) + 1;
+  if (s.helpers) h += Math.ceil(MINI_PX / sy);
   return h;
 }
 export const headRows = (scale) => Math.ceil(HEAD_PX / SCALES[scale].sy);
@@ -31,9 +31,10 @@ export function planLayout({ cols, rows, slots, cardHeight, selected, scrollRow 
   const top = HEADER, bottom = rows - 1, avail = bottom - top;
   const tallest = (sc) => Math.max(0, ...slots.map((s) => slotHeight(sc, s)));
   // a strip down the side of the screen (taller than wide, too narrow for 3 big
-  // characters) stacks one chat per row at full size instead of squeezing columns
+  // characters) stacks one chat per row instead of squeezing columns
   const strip = cols < rows * 2 && cols - 2 < 3 * slotMin('big');
-  let scale = zoom === 'big' || (zoom === 'auto' && (strip || cols - 2 >= want * slotMin('big'))) ? 'big' : 'small';
+  // a strip uses compact pixels, so the text stays readable without zooming the terminal out
+  let scale = zoom === 'big' || (zoom === 'auto' && !strip && cols - 2 >= want * slotMin('big')) ? 'big' : 'small';
   // a short window: compact pixels fit a whole character in fewer rows
   if (zoom === 'auto' && scale === 'big' && tallest('big') > avail && tallest('small') <= avail) scale = 'small';
   if (n && tallest(scale) > avail) {

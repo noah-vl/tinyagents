@@ -77,18 +77,18 @@ test('40x10 is too small for a whole character', () => {
   assert.equal(plan({ cols: 40, rows: 10 }).tooSmall, true);
 });
 
-test('a strip (taller than wide, too narrow for 3) stacks one big character per row', () => {
+test('a strip (taller than wide, too narrow for 3) stacks one compact character per row, so text stays large at normal zoom', () => {
   for (const cols of [50, 73, 90]) {
     const L = plan({ cols, rows: 55, slots: slots(9) });
-    assert.equal(L.scale, 'big', `scale at ${cols}`);
+    assert.equal(L.scale, 'small', `scale at ${cols}`);
     assert.equal(L.perRow, 1, `perRow at ${cols}`);
     assert.ok(L.minimap, `minimap at ${cols}`);
   }
 });
 
-test('a strip stays one per row even at compact pixels', () => {
-  const L = plan({ cols: 73, rows: 55, slots: slots(9), zoom: 'small' });
-  assert.equal(L.scale, 'small');
+test('a strip stays one per row with big pixels too (+)', () => {
+  const L = plan({ cols: 73, rows: 55, slots: slots(9), zoom: 'big' });
+  assert.equal(L.scale, 'big');
   assert.equal(L.perRow, 1);
 });
 
@@ -103,4 +103,12 @@ test('in a strip the slot, and so the card, uses the whole width beside the mini
   assert.ok(L.slotW >= 60, `slotW ${L.slotW}`);
   assert.ok(L.slots[0].col + L.slotW <= L.minimap.col - 1, 'clear of the mini-map');
   assert.ok(plan({ cols: 146, rows: 47, slots: slots(6) }).slotW <= 46, 'wide windows keep the cap');
+});
+
+test('helpers sit right under the text, without a blank line between', () => {
+  for (const sc of ['big', 'small']) {
+    const sy = sc === 'big' ? 2 : 3;
+    const gap = slotHeight(sc, { helpers: true }) - slotHeight(sc, { helpers: false });
+    assert.equal(gap, Math.ceil(6 / sy), sc);
+  }
 });
